@@ -1,0 +1,1185 @@
+<!doctype html>
+<!-- MHP3rd Save Editor. Copyright (C) 2026 NoobDetonator. GPL-3.0: see LICENSE and README for credits. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- blocks every network request: the save never leaves this computer -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>MHP3rd Save Editor</title>
+<style>:root { color-scheme: light; } body { margin: 0; } [hidden] { display: none !important; }</style>
+<style>
+/* Layout: app shell — sticky bar, tab row, one working panel; before a save is open, a single drop well. */
+:root {
+  --bg: #edf1f0;
+  --surface: #ffffff;
+  --surface-2: #f5f8f7;
+  --ink: #16201e;
+  --muted: #5a6864;
+  --line: #d2dbd8;
+  --accent: #0d6b60;
+  --accent-ink: #ffffff;
+  --accent-soft: #d9ece8;
+  --warn: #a8540f;
+  --warn-soft: #f7e7d6;
+  --danger: #b42318;
+  --ok: #1f7346;
+  --r1: #9aa3a1; --r2: #8b6ad6; --r3: #c9a414; --r4: #d96aa8; --r5: #3f9f4c;
+  --r6: #3a78e0; --r7: #d94444; --r8: #23a9b8; --r9: #e5821f; --r10: #6e7f2a;
+  --display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1413; --surface: #162020; --surface-2: #1b2726; --ink: #e5eeeb; --muted: #98aaa5;
+    --line: #2b3a38; --accent: #45b8a7; --accent-ink: #04201b; --accent-soft: #173733;
+    --warn: #e39a52; --warn-soft: #3a2a19; --danger: #f07a6e; --ok: #5cc48a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1413; --surface: #162020; --surface-2: #1b2726; --ink: #e5eeeb; --muted: #98aaa5;
+  --line: #2b3a38; --accent: #45b8a7; --accent-ink: #04201b; --accent-soft: #173733;
+  --warn: #e39a52; --warn-soft: #3a2a19; --danger: #f07a6e; --ok: #5cc48a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+/* bar */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.bar-in, .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar-in { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+.mark { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 17px; flex: none; }
+.brand h1 { font-size: 18px; }
+.brand .eyebrow { font-size: 11px; }
+.bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px; font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip.dirty { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.chip.dirty::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 13px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.armed { border-color: var(--danger); color: var(--danger); }
+select.field, input.field { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+input.field:focus, select.field:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+
+main.wrap { padding-block: 24px 64px; }
+
+/* landing */
+.well { border: 2px dashed var(--line); border-radius: 16px; background: var(--surface); padding: clamp(24px, 5vw, 48px); display: grid; gap: 18px; justify-items: start; transition: border-color .15s, background .15s; }
+.well.over { border-color: var(--accent); background: var(--accent-soft); }
+.well h2 { font-size: clamp(26px, 4.4vw, 40px); max-width: 18ch; }
+.well p { margin: 0; color: var(--muted); max-width: 62ch; }
+.well .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.path { font-family: var(--mono); font-size: 13px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--ink); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 22px; }
+.step { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
+.step b { grid-row: span 2; font-family: var(--display); font-size: 28px; line-height: 1; color: var(--accent); }
+.step strong { font-weight: 700; }
+.step span { color: var(--muted); font-size: 14px; }
+.can { margin-top: 26px; display: grid; gap: 10px; }
+.can ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.can li { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+.note { font-size: 13px; color: var(--muted); }
+.error { color: var(--danger); font-weight: 500; }
+
+/* tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.tab { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tab .n { font-family: var(--mono); font-size: 12px; opacity: .7; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.panel-head h2 { font-size: 22px; }
+.panel-head p { margin: 0; color: var(--muted); font-size: 14px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar .grow { flex: 1 1 200px; }
+.toolbar label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
+.addbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.addbar .lbl { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: 4px; }
+.addbar .grow { flex: 1 1 220px; }
+.addbar input[type=number] { width: 80px; }
+
+/* tables */
+.tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; max-height: 62vh; overflow-y: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 8px 10px; border-bottom: 1px solid var(--line); z-index: 1; }
+td { padding: 4px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--mono); color: var(--muted); font-size: 12px; width: 1%; white-space: nowrap; }
+tr.empty td { color: var(--muted); }
+tr.empty input::placeholder { color: var(--muted); opacity: .6; }
+td input, td select { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 5px 7px; width: 100%; min-width: 0; }
+td input:hover, td select:hover { border-color: var(--line); }
+td input:focus, td select:focus { border-color: var(--accent); background: var(--surface); outline: none; }
+td input[type=number] { width: 70px; font-family: var(--mono); }
+td.qty { width: 1%; }
+td input.bad, input.field.bad { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+td.gems { color: var(--muted); font-size: 13px; }
+.x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; }
+.x:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.empty-msg { padding: 28px; text-align: center; color: var(--muted); }
+
+/* hunter */
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.fld { display: grid; gap: 6px; align-content: start; }
+.fld > span { font-size: 13px; font-weight: 700; }
+.fld small { color: var(--muted); font-size: 12px; }
+.inline { display: flex; gap: 6px; }
+.inline .field { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.stat b { display: block; font-family: var(--mono); font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 13px; color: var(--muted); }
+
+/* charms */
+.rar { display: inline-flex; align-items: center; gap: 6px; }
+.rar i { width: 10px; height: 10px; border-radius: 3px; background: var(--rc, var(--r1)); flex: none; }
+td select.rsel { width: 72px; }
+td select.sk { min-width: 150px; }
+
+/* felynes */
+.cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.cat { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; background: var(--surface-2); }
+.cat h3 { font-size: 18px; overflow-wrap: anywhere; }
+.cat .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* suggestion list */
+.sugg { position: fixed; z-index: 9; margin: 0; padding: 4px; list-style: none; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); color: var(--ink); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.sugg li { padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 15px; overflow-wrap: anywhere; }
+.sugg li:hover { background: var(--surface-2); }
+.sugg li[aria-selected="true"] { background: var(--accent-soft); }
+.sugg li.none { color: var(--muted); cursor: default; background: none; }
+tr.grp td { background: var(--surface-2); font-weight: 700; font-size: 13px; padding: 8px 10px; }
+tr.grp td span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.bulk { display: grid; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.bulk .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bulk .lbl { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: 4px; }
+.bulk input[type=number] { width: 80px; }
+.star { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.star > summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 10px 14px; cursor: pointer; font-weight: 700; }
+.star > summary .mono { color: var(--muted); font-size: 13px; font-weight: 400; }
+.star > summary .meter { flex: 1 1 120px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.star > summary .meter i { display: block; height: 100%; background: var(--accent); }
+.star .qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 2px 14px; padding: 4px 14px 12px; }
+.star label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; padding: 5px 0; cursor: pointer; }
+.star label small { grid-column: 2; color: var(--muted); font-size: 13px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); margin-left: 4px; }
+.tag.urg { background: var(--warn-soft); color: var(--warn); }
+.stars-open { font-size: 20px; letter-spacing: 2px; color: var(--accent); }
+.stars-open i { font-style: normal; color: var(--line); }
+tr.flash td { background: var(--accent-soft); }
+
+/* done + toast */
+.done { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: 14px 16px; display: grid; gap: 6px; }
+.done strong { font-size: 15px; }
+.done ol { margin: 0; padding-left: 20px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: min(92vw, 520px); z-index: 10; box-shadow: 0 6px 24px rgb(0 0 0 / .2); }
+.busy { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 560px) { .panel { padding: 12px; } .tw { max-height: none; } td { padding: 3px 6px; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">3</div>
+      <div>
+        <div class="eyebrow">ULJM-05800 · Monster Hunter Portable 3rd</div>
+        <h1>MHP3rd Save Editor</h1>
+      </div>
+    </div>
+    <div class="bar-actions" id="barActions" hidden>
+      <label class="chip" for="slotSel">Personagem
+        <select id="slotSel" class="field" style="padding:2px 6px;border:0;background:transparent"></select>
+      </label>
+      <span class="chip" id="status">Sem alterações</span>
+      <button class="btn ghost" id="undoBtn" type="button" hidden></button>
+      <button class="btn ghost" id="revertBtn" type="button">Desfazer tudo</button>
+      <button class="btn ghost" id="closeBtn" type="button">Abrir outro</button>
+      <button class="btn primary" id="exportBtn" type="button">Baixar save (.zip)</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="landing">
+    <div class="well" id="drop">
+      <div class="eyebrow">Passo 1 de 3</div>
+      <h2>Solte aqui a pasta ULJM05800</h2>
+      <p>Arraste a pasta do save, o arquivo .zip dela, ou os arquivos <span class="path">MHP3RD.BIN</span> e <span class="path">PARAM.SFO</span>. No PPSSPP ela fica em <span class="path">memstick/PSP/SAVEDATA/ULJM05800</span>.</p>
+      <div class="row">
+        <button class="btn primary" type="button" id="pickDir">Escolher pasta</button>
+        <button class="btn" type="button" id="pickFiles">Escolher arquivos ou .zip</button>
+      </div>
+      <input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+      <input type="file" id="fileInput" multiple accept=".zip,.bin,.sfo,.png,.BIN,.SFO,.PNG,application/zip" hidden>
+      <p class="note">O save é aberto só no seu navegador. Nada é enviado para lugar nenhum.</p>
+      <p class="error" id="loadErr" hidden></p>
+    </div>
+    <div class="steps">
+      <div class="step"><b>1</b><strong>Abrir o save</strong><span>A pasta inteira, o .zip ou os dois arquivos principais.</span></div>
+      <div class="step"><b>2</b><strong>Editar</strong><span>Mude o que quiser nas abas. Nada é gravado até você baixar.</span></div>
+      <div class="step"><b>3</b><strong>Baixar e copiar</strong><span>Baixe o .zip e extraia em <span class="path">PSP/SAVEDATA</span>, substituindo a pasta.</span></div>
+    </div>
+    <div class="can">
+      <div class="eyebrow">O que dá pra editar</div>
+      <ul>
+        <li>Nome e sexo do caçador</li><li>Dinheiro (z) e Pontos Yukumo</li><li>Bolsa (24 slots)</li>
+        <li>Caixa de itens por tipo, com adição em massa</li><li>Quests da vila</li><li>Caixa de equipamentos (1000 slots)</li>
+        <li>Amuletos: skills, pontos, slots e raridade</li><li>Felynes: nome, frase, nível e lealdade</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="app" hidden>
+    <div id="doneBox" class="done" hidden style="margin-bottom:16px">
+      <strong>Save baixado. Agora é só copiar.</strong>
+      <ol>
+        <li>Extraia o <span class="path">ULJM05800.zip</span>.</li>
+        <li>Copie a pasta <span class="path">ULJM05800</span> para <span class="path">PSP/SAVEDATA</span>, substituindo a antiga. Guarde uma cópia da antiga antes.</li>
+        <li>Abra o jogo e carregue o save.</li>
+      </ol>
+    </div>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-tab="hunter" type="button">Caçador</button>
+      <button class="tab" role="tab" data-tab="pouch" type="button">Bolsa <span class="n" id="n-pouch"></span></button>
+      <button class="tab" role="tab" data-tab="box" type="button">Caixa de itens <span class="n" id="n-box"></span></button>
+      <button class="tab" role="tab" data-tab="equip" type="button">Equipamentos <span class="n" id="n-equip"></span></button>
+      <button class="tab" role="tab" data-tab="charms" type="button">Amuletos <span class="n" id="n-charms"></span></button>
+      <button class="tab" role="tab" data-tab="quests" type="button">Quests da vila <span class="n" id="n-quests"></span></button>
+      <button class="tab" role="tab" data-tab="cats" type="button">Felynes <span class="n" id="n-cats"></span></button>
+    </nav>
+    <div id="panel"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<ul class="sugg" id="sugg" role="listbox" aria-label="Sugestões" hidden></ul>
+
+<script>
+const DB = {"items":["-----","Book of Combos 1","Book of Combos 2","Book of Combos 3","Book of Combos 4","Book of Combos 5","Organizer Guide","Pack Rat Guide","Potion","Mega Potion","Nutrients","Mega Nutrients","Antidote","Herbal Medicine","Immunizer","Energy Drink","Dash Juice","Mega Dash Juice","Demondrug","Mega Demondrug","Might Pill","Armorskin","Mega Armorskin","Adamant Pill","Cool Drink","Hot Drink","Cleanser","Deodorant","Psychoserum","Max Potion","Ancient Potion","Lifecrystals","Lifepowder","Catalyst","Tranquilizer","Powercharm","Powertalon","Armorcharm","Armortalon","Raw Meat","Poisoned Meat","Tinged Meat","Drugged Meat","Rare Steak","Well Done Steak","Burnt Meat","Chilled Meat","Hot Meat","Rare Fish","Gourmet Fish","Burnt Fish","Yukumo Egg","Boomerang","Throwing Knife","Poison Knife","Sleep Knife","Paralysis Knife","Tranq Knife","Bomb Casing","Paintball","Flash Bomb","Sonic Bomb","Dung","Wyvern Dung","Dung Bomb","Smoke Bomb","Poison Smoke Bmb","Farcaster","Tranq Bomb","Spider Web","Net","Trap Tool","Pitfall Trap","Shock Trap","Gunpowder","Small Barrel","Large Barrel","Barrel Bomb S","Barrel Bomb L","Barrel Bomb L+","Bounce Bomb","Felvine Bomb","JUMP Barrel Bomb","Polytan Bomb","Old Pickaxe","Iron Pickaxe","Mega Pickaxe","Old Bug Net","Bug Net","Mega Bug Net","BBQ Spit","Whetstone","Huskberry","Bone Husk","Normal S Lv1","Normal S Lv2","Normal S Lv3","Pierce S Lv1","Pierce S Lv2","Pierce S Lv3","Pellet S Lv1","Pellet S Lv2","Pellet S Lv3","Crag S Lv1","Crag S Lv2","Crag S Lv3","Clust S Lv1","Clust S Lv2","Clust S Lv3","Flaming S","Water S","Thunder S","Freeze S","Dragon S","Slicing S","Poison S Lv1","Poison S Lv2","Para S Lv1","Para S Lv2","Sleep S Lv1","Sleep S Lv2","Exhaust S Lv1","Exhaust S Lv2","Recov S Lv1","Recov S Lv2","Demon S","Armor S","Tranq S","Paint S","No Coating","Empty Phial","Power Coating","C.Range Coating","Poison Coating","Para Coating","Sleep Coating","Exhaust Coating","Paint Coating","Worm","Mega Fishing Fly","Goldenfish Bait","Burst Bait","Bountiful Bait","Binoculars","Garbage","Field Horn","Health Horn","Antidote Horn","Demon Horn","Armor Horn","Honey","Herb","Antidote Herb","Fire Herb","Snow Herb","Ivy","Sleep Herb","Sap Plant","Felvine","Cactus Flower","Hot Pepper","Hypnotic Pollen","Blue Mushroom","Nitroshroom","Parashroom","Toadstool","Exciteshroom","Wearyshroom","Dragon Toadstool","Bindshroom","Pickaxe Mushroom","Paintberry","Might Seed","Adamant Seed","Nulberry","Dragonfell Berry","Scatternut","Needleberry","Spikeberry","Bomberry","Red Seed","Green Seed","Bumblepumpkin","Yukumo Wood","Yukumo Wood+","High Quality Ash","Whetfish","Sushifish","Sleepyfish","Pin Tuna","Popfish","Scatterfish","Burst Arowana","Bomb Arowana","Small Goldenfish","Wanchovy","Ancient Fish","Blue Cutthroat","Humspun Conch","Armored Beakfish","Sharqskin","Insect Husk","Hawkmoth Larva","Stinkhopper","Snakebee Larva","Godbug","Bitterbug","Flashbug","Thunderbug","Carpenterbug","Killer Beetle","Hercudrome","Fulgurbug","King Scarab","Rare Scarab","Blossom Cricket","Butterfly Beetle","Stone","Iron Ore","Earth Crystal","Machalite Ore","Pelagicite Ore","Bealite Ore","Isisium","Lightcrystal","Dragonite Ore","Lava Nugget","Firestone","Carbalite Ore","Bathycite Ore","Fucium Ore","Gracium","Firecell Stone","Ice Crystal","Rainbow Crystal","Mystery Bone","Unknown Skull","Bone","Monster Bone S","Monster Bone M","Monster Bone L","Monster Bone+","Monster Keenbone","Monster Hardbone","Avian Finebone","Jumbo Bone","Stoutbone","Dragonbone Relic","Wyvern Fang","Wyvern Claw","Bird Wyvern Gem","Wyvern Stone","ElderDragonBlood","Screamer","Poison Sac","Toxin Sac","Paralysis Sac","Omniplegia Sac","Sleep Sac","Coma Sac","Flame Sac","Inferno Sac","Aqua Sac","Torrent Sac","Thunder Sac","Frost Sac","Freezer Sac","Dash Extract","Pale Extract","Monster Fluid","Monster Broth","Gargwa Feather","Kelbi Horn","Warm Pelt","High-Qualty Pelt","Anteka Antlers","Rhenoplos Shell","Rheno Carapace","Rhenoplos Scalp","Slagtoth Hide","Slagtoth Hide+","Big Fin","Quality Fin","Sharpened Fang","Velvety Hide","Bnahabra Shell","Bnaha Carapace","Bnahabra Wing","Bnahabra Spine","Altaroth Jaw","Altaroth Stomach","Quality Sac","Bullfango Pelt","Bullfango Head","Bulldrome Hide","Bulldrome Hide+","Bulldrome Tusk","Jaggi Scale","Jaggi Scale+","Jaggi Hide","Bird Wyvern Fang","G.Jaggi Hide","G.Jaggi Hide+","G.Jaggi Claw","G.Jaggi Claw+","King's Frill","G.Jaggi Head","Wroggi Scale","Wroggi Scale+","Wroggi Hide","Wroggi Fang","G.Wroggi Hide","G.Wroggi Hide+","G.Wroggi Brace","G.Wroggi Brace+","King's Beak","Baggi Scale","Baggi Scale+","Baggi Hide","G.Baggi Hide","G.Baggi Hide+","G.Baggi Claw","G.Baggi Claw+","King's Crest","Arzuros Pelt","Arzuros Pelt+","Arzuros Shell","Arzuros Carapace","Arzuros Brace","Arzuros Brace+","Lagombi Pelt","Lagombi Pelt+","Lagombi Ear","Lagombi Ear+","Lagombi Plastron","Lagom Planstron+","Lagombi Claw","Lagombi Claw+","Volvidon Shell","Volvi Carapace","Volvidon Claw","Volvidon Claw+","Volvi Rickrack","Qurupeco Scale ","Qurupeco Scale+","Qurupeco Feather","Qurupeco Wing","Vivid Feather","Strange Beak","Wonderful Beak","Flintstone","C.Peco Scale+","C.Peco Wing","Voltstone","Hydro Hide","Hydro Hide+","Immature Sponge","Spongy Hide","Spongy Hide+","R.Ludroth Scale","R.Ludroth Scale+","R.Ludroth Claw","R.Ludroth Claw+","R.Ludroth Crest","R.Ludroth Crest+","R.Ludroth Tail","Plum Spongy Hide","P.Ludroth Scale+","P.Ludroth Claw+","Barroth Shell","Barroth Carapace","Barroth Ridge","Barroth Ridge+","Barroth Claw","Barroth Claw+","Barroth Scalp","Barroth Tail","Fertile Mud","J.Barr Carapace","J.Barroth Ridge+","J.Barroth Claw+","J.Barroth Scalp","J.Barroth Tail","Frozen Glob","Nibelsnarf Shell","Nibel Carapace","Nibelsnarf Hide","Nibelsnarf Hide+","Nibelsnarf Claw","Nibelsnarf Claw+","Nibelsnarf Scalp","Vivid Fluid","Brilliant Fluid","Gigginox Hide","Gigginox Hide+","Uncanny Hide","Uncanny Hide+","Gigginox Claw","Gigginox Claw+","Fearsome Maw","Venom Gland","Grim Venom Gland","B.Giggi Hide+","B.Giggi Claw+","Rathian Scale","Rathian Scale+","Rathian Shell","Rathian Carapace","Rathian Webbing","Rathian Spike","Rathian Spike+","Rathian Plate","Rathian Ruby","G.Rathian Scale+","G.Rath Carapace","G.Rathian Spike+","Rathalos Scale","Rathalos Scale+","Rathalos Shell","Rath Carapace","Rathalos Webbing","Rathalos Tail","Rathalos Plate","Rathalos Ruby","S.Rath Scale+","S.Rath Carapace","S.Rathalos Tail","Rath Talon","Rath Marrow","Rath Medulla","Rath Gleem","Zinogre Shell","Zinogre Carapace","Zin Electrofur","Zin Electrofur+","Zinogre Horn","Zinogre Horn+","Zinogre Claw","Zinogre Claw+","Zinogre Tail","Zinogre Shocker","Zinogre Shocker+","Zinogre Plate","Zinogre Jasper","Nargacuga Scale","Nargacuga Scale+","Nargacuga Pelt","Nargacuga Pelt+","Nargacuga Tail","Narga Tailspike","Nargacuga Razor","Narga Razor+","Nargacuga Fang","Nargacuga Fang+","Narga Marrow","Narga Medulla","G.Narga Scale+","G.Narga Pelt+","G.Narga Razor+","G.Narga Fang+","Barioth Shell","Barioth Carapace","Barioth Pelt","Barioth Pelt+","Barioth Claw","Barioth Claw+","Barioth Spike","Barioth Tail","Amber Tusks","Amber Tusks+","S.Bari Carapace","S.Barioth Pelt+","S.Barioth Claw+","S.Barioth Tail","Indigo Tusks+","Rugged Pleura","Uragaan Scale","Uragaan Scale+","Uragaan Shell","Uragaan Carapace","Uragaan Jaw","Uragaan Scute","Uragaan Marrow","Uragaan Ruby","S.Uragaan Scale+","S.Urag Carapace","S.Uragaan Maw","S.Uragaan Scute","Duramboros Shell","Duram Carapace","Duram Mossplate","Hard Mossplate","Duramboros Hump","Duram Tailcase","Duram Tailcase+","Duramboros Horn","Duramboros Horn+","Duram Tailbone","Duram Sacrum","Tigrex Scale","Tigrex Scale+","Tigrex Shell","Tigrex Carapace","Tigrex Tail","Tigrex Claw","Tigrex Claw+","Tigrex Fang","Tigrex Fang+","Tigrex Scalp","Tigrex Jaw","B.Tigrex Scale+","B.Tigrex Shell+","B.Tigrex Claw+","B.Tigrex Fang+","Diablos Shell","Diablos Carapace","Diablos Ridge","Diablos Ridge+","Diablos Tailcase","Diablos Fang","Twisted Horn","Majestic Horn","Diablos Marrow","Diablos Medulla","B.Diab Carapace","B.Diablos Ridge+","Blackcurl Horn","Uroktor Scale","Uroktor Scale+","Agnaktor Scale","Agnaktor Shell","Agnak Carapace","Agnaktor Hide","Agnaktor Hide+","Agnaktor Claw","Agnaktor Claw+","Agnaktor Fin","Agnaktor Fin+","Agnaktor Beak","Agnaktor Tail","Scalding Pleura","Scalding Pleura+","G.Agnak Carapace","G.Agnak Hide+","G.Agnak Claw+","G.Agnak Fin+","G.Agnak Beak","G.Agnak Tail","Dewy Pleura+","Mohran Shell","Mohran Carapace","Mohran Scale","Mohran Scale+","Mohran Brace","Mohran Brace+","Sturdy Fang","Sturdy Fang+","Earth Dragongem","Deviljho Scale","Deviljho Hide","Deviljho Fang","Deviljho Talon","Deviljho Scalp","Deviljho Tail","Deviljho Saliva","Deviljho Gem","Akantor Scale","Akantor Shell","Akantor Tail","Akantor Claw","Akantor Fang","Akantor Spike","Akantor Jewel","Ukanlos Shell","Ukanlos Scale","Ukanlos Tail","Ukanlos Claw","Ukanlos Jaw","Ukanlos Fin","Ukanlos Jewel","Alatreon Scute","Alatreon Plate","Alatreon Talon","Alatreon Webbing","Alatreon Tail","Brkn Skypiercer","Skypiercer","Azure Dragongem","Amatsu Shell","Amatsu Patagium","Amatsu Horn","Amatsu Claw","Amatsu Tail","Amatsu Pleura","Tempest Sac","Divine Dragongem","Rustshard","Ancient Shard","Rusted Fragment","Large Fragment","Slender Fragment","Long Fragment","Steel Egg","Silver Egg","Golden Egg","Commendation","Commendation+","Pawprint Stamp","Yukumo Ticket","Drink Ticket","Hot Spring Tckt","Comrade Ticket","VE Ticket","VE Deluxe Ticket","VE Bronze Ticket","VE Silver Ticket","VE Golden Ticket","Sword Codex","Bowgun Codex","Longsword Codex","Armanent Invite","Champion Proof","Lily Proof","Lrg Ancient Fang","Swordmaster Book","Detective Proof","Negima! Contract","Magazine Ticket","Treasure J Tckt","Pirate J Ticket","Legend J Ticket","Pirate J Dubloon","Incomplete Planstron","Famitsu S Ticket","Famitsu G Ticket","Famitsu P Ticket","Famitsu Coin","Dengeki Ticket","Dengeki Ticket+","Big Boss Title","Confidential Box","UNIQLO Ticket","Black Gem Ticket","W.Crow Feather","Wyvrnhide Ticket","Mafumofu Ticket","Felyne Diary","Monhan Club Form","Lynian Info","Neopteron Info","Piscine Wyvern Info","Herbivore Info","Bird Wyvern Info 1","Bird Wyvern Info 2","Fanged Beast Info","Brute Wyvern Info 1","Brute Wyvern Info 2","Duramboros Info","Deviljho Info","Leviathan Info 1","Leviathan Info 2","Nibelsnarf Info","Flying Wyvern Info 1","Flying Wyvern Info 2","Akantor Info","Ukanlos Info","Zinogre Info","Jhen Mohran Info","Amatsu Info","Alatreon Info","Map","First-aid Medicine","Ration","Portable Spit","Mini Whetstone","Paw Pass Ticket","EZ Shock Trap","EZ Flash Bomb","EZ Sonic Bomb","EZ Max Potion","EZ Pitfall Trap","EZ Barrel Bomb L","Anti-dragon Bomb","Ballista Ammo","Ballista Binder","Elastic Binder","Royal Honey","Unique Mushroom","Choice Mushroom","Ripened Mushroom","Great Shroom","Super Sprout","Aurora Plant","Volcano Pepper","Goldenfish","Silverfish","Brocade Fish","Ryl Brocade Fish","Royal Rhino","Divine Rhino","Silver Cricket","Gold Cricket","Auristone Piece","Auristone Chunk","Balmstone Piece","Balmstone Chunk","Crystal Bone","Golden Bone","Bloodstone","Deep Bloodstone","Coal","Volatile Coal","Cannon Ammo","Wyvern Egg","Herbivore Egg","Gargwa Egg","Gold Gargwa Egg","Sootstone Ore","Powderstone","Gargwa Guano","White Liver","Slagtoth Skin Oil","Popo Tongue","Secret Stash","Round Acorn","Fine Stomach","Luminous Stomach","Giggi Essence","Monster Guts","Wyvern Tear","Lrg Wyvern Tear","Beast Tear","Lrg Beast Tear","Wood Scraps","Wood Scraps+","Pumpkin Scraps","Ore Scraps","Ore Scraps+","Bone Scraps","Bone Scraps+","Pelt Scraps","Pelt Scraps+","Rheno Scraps","Rheno Scraps+","Slagtoth Scraps","Slagtoth Scraps+","Neoptron Scraps","Neoptron Scraps+","Beetle Scraps","Beetle Scraps+","Bulldrme Scraps","Bulldrme Scraps+","G.Jaggi Scraps","G.Jaggi Scraps+","G.Wroggi Scraps","G.Wroggi Scraps+","G.Baggi Scraps","G.Baggi Scraps+","Arzuros Scraps","Arzuros Scraps+","Lagombi Scraps","Lagombi Scraps+","Volvidon Scraps","Volvidon Scraps+","Qurupeco Scraps","Qurupeco Scraps+","Ludroth Scraps","Ludroth Scraps+","Barroth Scraps","Barroth Scraps+","Nibel Scraps","Nibel Scraps+","Gigginox Scraps","Gigginox Scraps+","Rathian Scraps","Rathian Scraps+","Rathalos Scraps","Rathalos Scraps+","Zinogre Scraps","Zinogre Scraps+","Narga Scraps","Narga Scraps+","Barioth Scraps","Barioth Scraps+","Uragaan Scraps","Uragaan Scraps+","Duram Scraps","Duram Scraps+","Tigrex Scraps","Tigrex Scraps+","Diablos Scraps","Diablos Scraps+","Agnaktor Scraps","Agnaktor Scraps+","Mohran Scraps","Mohran Scraps+","Deviljho Scraps","Akantor Scraps","Ukanlos Scraps","Alatreon Scraps","Amatsu Scraps","Courage Scraps","Courage Scraps+","Armor Stone","Armor Sphere","Armor Sphere+","Hrd Armor Sphere","Hvy Armor Sphere","Mystery Charm","Shining Charm","Timeworn Charm","Aquaglow Jewel","Sunspire Jewel","Bloodrun Jewel","Lazurite Jewel","Steadfast Jwl 1","Vigilance Jwl 1","Paralysis Jwl 1","Paralysis Jwl 2","Pep Jewel 1","Pep Jewel 2","Antidote Jewel 1","Antidote Jewel 2","Def Lock Jewel 1","Alarm Jewel 1","Tracker Jewel 1","Trekker Jewel 1","Sterile Jewel 1","Aseptic Jewel 1","Footing Jewel 1","Tectonic Jewel 1","Heat Res Jewel 1","Cold Res Jewel 1","Earplug Jewel 1","Earplug Jewel 3","Wind Res Jewel 1","Wind Res Jewel 2","Attack Jewel 1","Attack Jewel 2","Attack Jewel 3","Expert Jewel 1","Expert Jewel 2","Expert Jewel 3","Disabler Jewel 1","Disabler Jewel 2","Element Jewel 1","Element Jewel 3","Blaze Jewel 1","Blaze Jewel 2","Stream Jewel 1","Stream Jewel 2","Bolt Jewel 1","Bolt Jewel 2","Frost Jewel 1","Frost Jewel 2","Dragon Jewel 1","Dragon Jewel 2","Tenderizer Jwl 1","Tenderizer Jwl 3","Destroyer Jwl 1","Destroyer Jwl 3","Capacity Jewel 1","Capacity Jewel 3","Charger Jewel 1","Charger Jewel 3","Throttle Jewel 1","Throttle Jewel 2","KO Jewel 1","KO Jewel 2","Drain Jewel 1","Drain Jewel 2","Potential Jwl 1","Potential Jwl 2","Fortitude Jwl 1","Fortitude Jwl 2","Bombardier Jwl 1","Sonorous Jewel 1","Artillery Jwl 1","Defense Jewel 1","Defense Jewel 2","Resistor Jewel 1","Resistor Jewel 3","Fire Res Jewel 1","Nul-Fire Jewel 1","Water Res Jwl 1","Nul-Water Jwl 1","ThunderRes Jwl 1","Nul-Thundr Jwl 1","Ice Res Jewel 1","Nul-Ice Jewel 1","Dragon Res Jwl 1","Nul-Dragon Jwl 1","Protection Jwl 1","Asylum Jewel 1","Vitality Jewel 1","Recovery Jewel 1","Recovery Jewel 2","Medicine Jewel 1","Medicine Jewel 2","Evasion Jewel 1","Evasion Jewel 2","Jumping Jewel 1","Jumping Jewel 3","Sheathe Jewel 1","Sheathe Jewel 2","TrapMaster Jwl 1","Gobbler Jewel 1","Gobbler Jewel 3","Sprinter Jewel 1","Sprinter Jewel 3","Physique Jewel 1","Physique Jewel 2","Refresh Jewel 1","Refresh Jewel 2","Hungerless Jwl 1","Metabolism Jwl 1","Fate Jewel 1","Fate Jewel 3","Capture Jewel 1","Capture Jewel 3","Carver Jewel 1","Carver Jewel 3","Transportr Jwl 1","Gathering Jwl 1","Spree Jewel 1","Blessing Jewel 1","Friendship Jwl 1","Friendship Jwl 2","Psychic Jewel 1","Professor Jwl 1","Factory Jewel 1","Enduring Jewel 1","Perception Jwl 1","Dungmaster Jwl 1","Ranger Jewel 1","Ninja Jewel 1","Handicraft Jwl 1","Handicraft Jwl 3","Fencer Jewel 1","Fencer Jewel 3","Razor Jewel 1","Razor Jewel 3","Draw Jewel 1","Draw Jewel 2","Gambit Jewel 1","Gambit Jewel 3","Ironwall Jewel 1","Ironwall Jewel 2","Shield Jewel 1","Shield Jewel 2","Grinder Jewel 1","Forceshot Jwl 1","Forceshot Jwl 3","Pierce Jewel 1","Pierce Jewel 3","Pellet Jewel 1","Pellet Jewel 3","ShotPlus Jewel 1","ShotPlus Jewel 2","PiercePlus Jwl 1","PelletPlus Jwl 1","CragPlus Jewel 1","CrustPlus Jwl 1","Slice Plus Jwl 1","Salvo Jewel 1","Salvo Jewel 3","Quickload Jwl 1","Quickload Jwl 2","Absorber Jewel 1","Absorber Jewel 3","Sniper Jewel 1","Paracoat Jwl 1","Paracoat Jwl 2","Sleepcoat Jwl 1","Poisoncoat Jwl 1","Powercoat Jwl 1","Powercoat Jwl 2","Rangecoat Jwl 1","Draincoat Jwl 1"],"eq":{"4":["-----","Yukumo Kasa","Leather Headgear","Chainmail Headgear","Hunter's Helm","Hunter's Cap","Bone Helm","Bone Cap","Alloy Helm","Alloy Cap","Bnahabra Hat","Bnahabra Headpiece","Rhenoplos Helm","Rhenoplos Cap","Jaggi Helm","Jaggi Cap","Arzuros Helm","Arzuros Cap","Wroggi Helm","Wroggi Cap","Lagombi Helm","Lagombi Cap","Qurupeco Helm","Qurupeco Cap","Ludroth Helm","Ludroth Cap","Barroth Helm","Barroth Cap","Ingot Helm","Ingot Cap","Baggi Helm","Baggi Cap","Volvidon Helm","Volvidon Cap","Rathian Helm","Rathian Cap","Nibelsnarf Helm","Nibelsnarf Cap","Gigginox Helm","Gigginox Cap","Nargacuga Helm","Nargacuga Cap","Barioth Helm","Barioth Cap","Rathalos Helm","Rathalos Cap","Uragaan Helm","Uragaan Cap","Zinogre Helm","Zinogre Cap","Diablos Helm","Diablos Cap","Tigrex Helm","Tigrex Cap","Agnaktor Helm","Agnaktor Cap","Duramboros Helm","Duramboros Cap","Guild Bard Lobos","Guild Bard Hat","Scholar's Beret","Scholar's Cap","Mosgharl Visor","Mosgharl Visor","Mosgharl Brim","Mosgharl Brim","Viking Helm","Viking Cap","Aelucanth Vertex","Aelucanth Clypeus","Rhopessa Vertex","Rhopessa Clypeus","Yamato Kabuto","Mutsu Eboshi","Hyuga Hachigane","Amagi Hachigane","Gargwa Mask","Slagtoth Hood","Slagtoth Cowl","Jaggi Mask","Bullfango Mask","Skull Mask","Head Towel","Acorn Helm","Glass Earring","Yukumo Sky Kasa","Yukumo Land Kasa","Leather Helm S","Leather Cap S","Chainmail Helm S","Chainmail Cap S","Hunter's Helm S","Hunter's Cap S","Bone Helm S","Bone Cap S","Alloy Helm S","Alloy Cap S","Bnahabra Hat S","Bnahabra Headpiece S","Rhenoplos Helm S","Rhenoplos Cap S","Jaggi Helm S","Jaggi Cap S","Arzuros Helm S","Arzuros Cap S","Wroggi Helm S","Wroggi Cap S","Lagombi Helm S","Lagombi Cap S","Qurupeco Helm S","Qurupeco Cap S","Ludroth Helm S","Ludroth Cap S","Barroth Helm S","Barroth Cap S","Ingot Helm S","Ingot Cap S","Baggi Helm S","Baggi Cap S","Volvidon Helm S","Volvidon Cap S","Rathian Helm S","Rathian Cap S","Nibelsnarf Helm S","Nibelsnarf Cap S","Gigginox Helm S","Gigginox Cap S","Nargacuga Helm S","Nargacuga Cap S","Barioth Helm S","Barioth Cap S","Rathalos Helm S","Rathalos Cap S","Uragaan Helm S","Uragaan Cap S","Dober Helm","Dober Cap","Zinogre Helm S","Zinogre Cap S","Diablos Helm S","Diablos Cap S","Tigrex Helm S","Tigrex Cap S","Agnaktor Helm S","Agnaktor Cap S","Duramboros Helm S","Duramboros Cap S","Qurupeco Helm U","Qurupeco Cap U","Ludroth Helm U","Ludroth Cap U","Barroth Helm U","Barroth Cap U","Gigginox Helm U","Gigginox Cap U","Nargacuga Helm U","Nargacuga Cap U","Barioth Helm U","Barioth Cap U","Uragaan Helm U","Uragaan Cap U","Diablos Helm U","Diablos Cap U","Tigrex Helm U","Tigrex Cap U","Agnaktor Helm U","Agnaktor Cap U","Golden Lunehelm","Golden Lunecap","Silver Solhelm","Silver Solcap","Vangis Helm","Vangis Cap","Ranger's Headgear","Archer's Turban","Guild Bard Lobos S","Guild Bard Hat S","Scholar's Beret S","Scholar's Cap S","Mosgharl Visor S","Mosgharl Visor S","Mosgharl Brim S","Mosgharl Brim S","Viking Helm S","Viking Cap S","Aelucanth Vertex S","Aelucanth Clypeus S","Rhopessa Vertex S","Rhopessa Clypeus S","Dianthus Cappa","Bellflower Hat","Damascus Helm","Damascus Cap","Grand Yamato Kabuto","Grand Mutsu Eboshi","Grand H. Hachigane","Grand A. Hachigane","Dark Akantor Mask","Dark Akantor Fangs","Ukanlos Mask","Ukanlos Fangs","Escadora Wisdom","Escadora Sagesse","Storm Crown","Sky Circlet","Gargwa Mask S","Gargwa Visage S","Slagtoth Hood S","Slagtoth Cowl S","Jaggi Mask S","Jaggi Visage S","Bullfango Mask S","Bullfango Visage S","Skull Mask S","Skull Visage S","Wyvernking Eyepatch","Luxury Head Towel","Acorn Helm S","Acorn Cap S","Chakra Earring","Shadow Shades","Pirate J Hat","Pirate J Cap","Snake Face","Snake Mask","The Boss Face","The Boss Mask","UNIQLO Knit Hat","UNIQLO Headphones","Sword Saint Earring","Barrage Earring"],"0":["-----","Yukumo Dogi","Leather Vest","Chainmail Vest","Hunter's Mail","Hunter's Vest","Loc Lac Shawl","Bone Mail","Bone Vest","Alloy Mail","Alloy Vest","Bnahabra Suit","Bnahabra Vest","Rhenoplos Mail","Rhenoplos Vest","Jaggi Mail","Jaggi Vest","Arzuros Mail","Arzuros Vest","Steel Mail","Wroggi Mail","Wroggi Vest","Lagombi Mail","Lagombi Vest","Qurupeco Mail","Qurupeco Vest","Ludroth Mail","Ludroth Vest","Barroth Mail","Barroth Vest","Ingot Mail","Ingot Vest","Baggi Mail","Baggi Vest","Volvidon Mail","Volvidon Vest","Rathian Mail","Rathian Vest","Nibelsnarf Mail","Nibelsnarf Vest","Gigginox Mail","Gigginox Vest","Nargacuga Mail","Nargacuga Vest","Barioth Mail","Barioth Vest","Rathalos Mail","Rathalos Vest","Uragaan Mail","Uragaan Vest","Zinogre Mail","Zinogre Vest","Diablos Mail","Diablos Vest","Tigrex Mail","Tigrex Vest","Agnaktor Mail","Agnaktor Vest","Duramboros Mail","Duramboros Vest","Guild Bard Bolero","Guild Bard Vest","Scholar's Blouse","Scholar's Vest","Mosgharl Ribplate","Mosgharl Ribplate","Mosgharl Ribguard","Mosgharl Ribguard","Viking Mail","Viking Vest","Aelucanth Thorax","Aelucanth Pleuron","Rhopessa Thorax","Rhopessa Pleuron","Artian Mail","Artian Vest","Yamato Doate","Mutsu Doate","Hyuga Muneate","Amagi Muneate","Slagtoth Cloak","Slagtoth Wrap","Bath Towel","Acorn Mail","Yukumo Sky Dogi","Yukumo Land Dogi","Leather Mail S","Leather Vest S","Chainmail Armor S","Chainmail Vest S","Hunter's Mail S","Hunter's Vest S","Loc Lac Shawl S","Loc Lac Vest S","Bone Mail S","Bone Vest S","Alloy Mail S","Alloy Vest S","Bnahabra Suit S","Bnahabra Vest S","Rhenoplos Mail S","Rhenoplos Vest S","Jaggi Mail S","Jaggi Vest S","Arzuros Mail S","Arzuros Vest S","Steel Mail S","Wroggi Mail S","Wroggi Vest S","Lagombi Mail S","Lagombi Vest S","Qurupeco Mail S","Qurupeco Vest S","Ludroth Mail S","Ludroth Vest S","Barroth Mail S","Barroth Vest S","Ingot Mail S","Ingot Vest S","Baggi Mail S","Baggi Vest S","Volvidon Mail S","Volvidon Vest S","Rathian Mail S","Rathian Vest S","Nibelsnarf Mail S","Nibelsnarf Vest S","Gigginox Mail S","Gigginox Vest S","Nargacuga Mail S","Nargacuga Vest S","Barioth Mail S","Barioth Vest S","Rathalos Mail S","Rathalos Vest S","Uragaan Mail S","Uragaan Vest S","Dober Mail","Dober Vest","Zinogre Mail S","Zinogre Vest S","Diablos Mail S","Diablos Vest S","Tigrex Mail S","Tigrex Vest S","Agnaktor Mail S","Agnaktor Vest S","Duramboros Mail S","Duramboros Vest S","Qurupeco Mail U","Qurupeco Vest U","Ludroth Mail U","Ludroth Vest U","Barroth Mail U","Barroth Vest U","Gigginox Mail U","Gigginox Vest U","Nargacuga Mail U","Nargacuga Vest U","Barioth Mail U","Barioth Vest U","Uragaan Mail U","Uragaan Vest U","Diablos Mail U","Diablos Vest U","Tigrex Mail U","Tigrex Vest U","Agnaktor Mail U","Agnaktor Vest U","Golden Lunemail","Golden Lunevest","Silver Solmail","Silver Solvest","Vangis Mail","Vangis Vest","Ranger's Girdle","Archer's Girdle","Guild Bard Bolero S","Guild Bard Vest S","Scholar's Blouse S","Scholar's Vest S","Mosgharl Ribplate S","Mosgharl Ribplate S","Mosgharl Ribguard S","Mosgharl Ribguard S","Viking Mail S","Viking Vest S","Aelucanth Thorax S","Aelucanth Pleuron S","Rhopessa Thorax S","Rhopessa Pleuron S","Artian Mail S","Artian Vest S","Dianthus Jacket","Bellflower Blouse","Damascus Mail","Damascus Vest","Grand Yamato Doate","Grand Mutsu Doate","Grand Hyuga Muneate","Grand Amagi Muneate","Dark Akantor Aegis","Dark Akantor Plate","Ukanlos Aegis","Ukanlos Plate","Escadora Soul","Escadora Seele","Storm Wrap","Sky Cover","Slagtoth Cloak S","Slagtoth Wrap S","Luxury Bath Towel","Acorn Mail S","Acorn Vest S","Chakra Necklace","ArmamentFront Jacket","ArmamentFront Rider","Hunting Front Jacket","Hunting Front Rider","Pirate J Suit","Pirate J Jacket","Snake Suit","Snake Body","The Boss Suit","The Boss Body","UNIQLO Blazer","UNIQLO Jacket","Bouya's Jacket","Bouya's Jumper","Bouya's Jacket","Bouya's Jumper","MonHan Jacket","MonHan Jersey"],"1":["-----","Yukumo Kote","Leather Gloves","Chainmail Gloves","Hunter's Vambraces","Hunter's Guards","Bone Vambraces","Bone Guards","Alloy Vambraces","Alloy Guards","Bnahabra Gloves","Bnahabra Sleeves","Rhenoplos Vambraces","Rhenoplos Guards","Jaggi Vambraces","Jaggi Guards","Arzuros Vambraces","Arzuros Guards","Steel Vambraces","Wroggi Vambraces","Wroggi Guards","Lagombi Vambraces","Lagombi Guards","Qurupeco Vambraces","Qurupeco Guards","Ludroth Vambraces","Ludroth Guards","Barroth Vambraces","Barroth Guards","Ingot Vambraces","Ingot Guards","Baggi Vambraces","Baggi Guards","Volvidon Vambraces","Volvidon Guards","Rathian Vambraces","Rathian Guards","Nibelsnarf Vambraces","Nibelsnarf Guards","Gigginox Vambraces","Gigginox Guards","Nargacuga Vambraces","Nargacuga Guards","Barioth Vambraces","Barioth Guards","Rathalos Vambraces","Rathalos Guards","Uragaan Vambraces","Uragaan Guards","Zinogre Vambraces","Zinogre Guards","Diablos Vambraces","Diablos Guards","Tigrex Vambraces","Tigrex Guards","Agnaktor Vambraces","Agnaktor Guards","Duramboros Vambraces","Duramboros Guards","Guild Bard Braces","Guild Bard Sleeves","Scholar's Gloves","Scholar's Sleeves","Mosgharl Creeper","Mosgharl Creeper","Mosgharl Tendril","Mosgharl Tendril","Viking Vambraces","Viking Guards","Aelucanth Brachia","Aelucanth Manus","Rhopessa Brachia","Rhopessa Manus","Artian Vambraces","Artian Guards","Yamato Kote","Mutsu Kote","Hyuga Kote","Anagi Kote","Sweatbands","Yukumo Sky Kote","Yukumo Land Kote","Leather Vambraces S","Leather Guards S","Chainmail Vambraces S","Chainmail Guards S","Hunter's Vambraces S","Hunter's Guards S","Bone Vambraces S","Bone Guards S","Alloy Vambraces S","Alloy Guards S","Bnahabra Gloves S","Bnahabra Sleeves S","Rhenoplos Vambraces S","Rhenoplos Guards S","Jaggi Vambraces S","Jaggi Guards S","Arzuros Vambraces S","Arzuros Guards S","Steel Vambraces S","Wroggi Vambraces S","Wroggi Guards S","Lagombi Vambraces S","Lagombi Guards S","Qurupeco Vambraces S","Qurupeco Guards S","Ludroth Vambraces S","Ludroth Guards S","Barroth Vambraces S","Barroth Guards S","Ingot Vambraces S","Ingot Guards S","Baggi Vambraces S","Baggi Guards S","Volvidon Vambraces S","Volvidon Guards S","Rathian Vambraces S","Rathian Guards S","Nibelsnarf Vambraces S","Nibelsnarf Guards S","Gigginox Vambraces S","Gigginox Guards S","Nargacuga Vambraces S","Nargacuga Guards S","Barioth Vambraces S","Barioth Guards S","Rathalos Vambraces S","Rathalos Guards S","Uragaan Vambraces S","Uragaan Guards S","Dober Vambraces","Dober Guards","Zinogre Vambraces S","Zinogre Guards S","Diablos Vambraces S","Diablos Guards S","Tigrex Vambraces S","Tigrex Guards S","Agnaktor Vambraces S","Agnaktor Guards S","Duramboros Vambraces S","Duramboros Guards S","Qurupeco Vambraces U","Qurupeco Guards U","Ludroth Vambraces U","Ludroth Guards U","Barroth Vambraces U","Barroth Guards U","Gigginox Vambraces U","Gigginox Guards U","Nargacuga Vambraces U","Nargacuga Guards U","Barioth Vambraces U","Barioth Guards U","Uragaan Vambraces U","Uragaan Guards U","Diablos Vambraces U","Diablos Guards U","Tigrex Vambraces U","Tigrex Guards U","Agnaktor Vambraces U","Agnaktor Guards U","Golden Lunebraces","Golden Luneguards","Silver Solbraces","Silver Solguards","Vangis Vambraces","Vangis Guards","Ranger's Gauntlets","Archer's Gauntlets","Guild Bard Braces S","Guild Bard Sleeves S","Scholar's Gloves S","Scholar's Sleeves S","Mosgharl Creeper S","Mosgharl Creeper S","Mosgharl Tendril S","Mosgharl Tendril S","Viking Vambraces S","Viking Guards S","Aelucanth Brachia S","Aelucanth Manus S","Rhopessa Brachia S","Rhopessa Manus S","Artian Vambraces S","Artian Guards S","Dianthus Sleeves","Bellflower Sleeves","Damascus Vambraces","Damascus Guards","Grand Yamato Kote","Grand Mutsu Kote","Grand Hyuga Kote","Grand Amagi Kote","Dark Akantor Claw","Dark Akantor Gauntlet","Ukanlos Claw","Ukanlos Gauntlet","Escadora Arms","Escadora Arma","Storm Sleeves","Sky Sleeves","Luxury Sweatbands","Chakra Bracelet","Pirate J Gloves","Pirate J Cuffs","Snake Gloves","Snake Arms","The Boss Gloves","The Boss Arms","UNIQLO Gloves","UNIQLO Cuffs"],"2":["-----","Yukumo Obi","Leather Belt","Chainmail Belt","Hunter's Faulds","Hunter's Coat","Loc Lac Kilt","Bone Faulds","Bone Coat","Alloy Coil","Alloy Coat","Bnahabra Coil","Bnahabra Coat","Rhenoplos Coil","Rhenoplos Coat","Jaggi Faulds","Jaggi Coat","Arzuros Faulds","Arzuros Coat","Steel Belt","Wroggi Faulds","Wroggi Coat","Lagombi Faulds","Lagombi Coat","Qurupeco Coil","Qurupeco Coat","Ludroth Faulds","Ludroth Coat","Barroth Faulds","Barroth Coat","Ingot Coil","Ingot Coat","Baggi Coil","Baggi Coat","Volvidon Faulds","Volvidon Coat","Rathian Faulds","Rathian Coat","Nibelsnarf Faulds","Nibelsnarf Coat","Gigginox Faulds","Gigginox Coat","Nargacuga Faulds","Nargacuga Coat","Barioth Faulds","Barioth Coat","Rathalos Faulds","Rathalos Coat","Uragaan Faulds","Uragaan Coat","Zinogre Faulds","Zinogre Coat","Diablos Coil","Diablos Coat","Tigrex Faulds","Tigrex Coat","Agnaktor Faulds","Agnaktor Coat","Duramboros Faulds","Duramboros Coat","Guild Bard Coil","Guild Bard Coat","Scholar's Skirt","Scholar's Mini","Mosgharl Folia","Mosgharl Folia","Mosgharl Fronds","Mosgharl Fronds","Viking Faulds","Viking Coat","Aelucanth Elytra","Aelucanth Alae","Rhopessa Elytra","Rhopessa Alae","Yamato Koshiate","Mutsu Koshiate","Hyuga Koshiate","Amagi Koshiate","Yukumo Sky Obi","Yukumo Land Obi","Leather Faulds S","Leather Coat S","Chainmail Faulds S","Chainmail Coat S","Hunter's Faulds S","Hunter's Coat S","Loc Lac Kilt S","Loc Lac Coat S","Bone Faulds S","Bone Coat S","Alloy Coil S","Alloy Coat S","Bnahabra Coil S","Bnahabra Coat S","Rhenoplos Coil S","Rhenoplos Coat S","Jaggi Faulds S","Jaggi Coat S","Arzuros Faulds S","Arzuros Coat S","Steel Belt S","Wroggi Faulds S","Wroggi Coat S","Lagombi Faulds S","Lagombi Coat S","Qurupeco Coil S","Qurupeco Coat S","Ludroth Faulds S","Ludroth Coat S","Barroth Faulds S","Barroth Coat S","Ingot Coil S","Ingot Coat S","Baggi Coil S","Baggi Coat S","Volvidon Faulds S","Rangura Coat S","Rathian Faulds S","Rathian Coat S","Nibelsnarf Faulds S","Nibelsnarf Coat S","Gigginox Faulds S","Gigginox Coat S","Nargacuga Faulds S","Nargacuga Coat S","Barioth Faulds S","Barioth Coat S","Rathalos Faulds S","Rathalos Coat S","Uragaan Faulds S","Uragaan Coat S","Dober Coil","Dober Coat","Zinogre Faulds S","Zinogre Coat S","Diablos Coil S","Diablos Coat S","Tigrex Faulds S","Tigrex Coat S","Agnaktor Faulds S","Agnaktor Coat S","Duramboros Faulds S","Duramboros Coat S","Qurupeco Coil U","Qurupeco Coat U","Ludroth Faulds U","Ludroth Coat U","Barroth Faulds U","Barroth Coat U","Gigginox Faulds U","Gigginox Coat U","Nargacuga Faulds U","Nargacuga Coat U","Barioth Faulds U","Barioth Coat U","Uragaan Faulds U","Uragaan Coat U","Diablos Coil U","Diablos Coat U","Tigrex Faulds U","Tigrex Coat U","Agnaktor Faulds U","Agnaktor Coat U","Golden Lunecoil","Golden Lunecoat","Silver Solcoil","Silver Solcoat","Vangis Coil","Vangis Coat","Ranger's Sash","Archer's Belt","Guild Bard Coil S","Guild Bard Coat S","Scholar's Skirt S","Scholar's Mini S","Mosgharl Folia S","Mosgharl Folia S","Mosgharl Fronds S","Mosgharl Fronds S","Viking Faulds S","Viking Coat S","Aelucanth Elytra S","Aelucanth Alae S","Rhopessa Elytra S","Rhopessa Alae S","Dianthus Skirt","Bellflower Skirt","Damascus Coil","Damascus Coat","Grand Y. Koshiate","Grand Mutsu Koshiate","Grand Hyuga Koshiate","Grand Amagi Koshiate","Dark A. Cincture","Dark Akantor Sash","Ukanlos Cincture","Ukanlos Sash","Escadora Might","Escadora Force","Storm Waist","Sky Sash","Chakra Waistlet","Pirate J Coil","Pirate J Skirt","Snake Belt","Snake Band","The Boss Belt","The Boss Band","UNIQLO Belt","UNIQLO Pouch","Bouya's Belt","Bouya's Buckle","Bouya's Belt","Bouya's Buckle"],"3":["-----","Yukumo Hakama","Leather Pants","Chainmail Pants","Hunter's Greaves","Hunter's Leggings","Loc Lac Boots","Bone Greaves","Bone Leggings","Alloy Greaves","Alloy Leggings","Bnahabra Boots","Bnahabra Pants","Rhenoplos Greaves","Rhenoplos Leggings","Jaggi Greaves","Jaggi Leggings","Arzuros Greaves","Arzuros Leggings","Wroggi Greaves","Wroggi Leggings","Lagombi Greaves","Lagombi Leggings","Qurupeco Greaves","Qurupeco Leggings","Ludroth Greaves","Ludroth Leggings","Barroth Greaves","Barroth Leggings","Ingot Greaves","Ingot Leggings","Baggi Greaves","Baggi Leggings","Volvidon Greaves","Volvidon Leggings","Rathian Greaves","Rathian Leggings","Nibelsnarf Greaves","Nibelsnarf Leggings","Gigginox Greaves","Gigginox Leggings","Nargacuga Greaves","Nargacuga Leggings","Barioth Greaves","Barioth Leggings","Rathalos Greaves","Rathalos Leggings","Uragaan Greaves","Uragaan Leggings","Zinogre Greaves","Zinogre Leggings","Diablos Greaves","Diablos Leggings","Tigrex Greaves","Tigrex Leggings","Agnaktor Greaves","Agnaktor Leggings","Duramboros Greaves","Duramboros Leggings","Guild Bard Boots","Guild Bard Gaiters","Scholar's Socks","Scholar's Sandals","Mosgharl Roots","Mosgharl Roots","Mosgharl Radicals","Mosgharl Radicals","Viking Greaves","Viking Leggings","Aelucanth Crura","Aelucanth Tarsi","Rhopessa Crura","Rhopessa Tarsi","Artian Greaves","Artian Leggings","Yamato Gusoku","Mutsu Gusoku","Hyuga Hakama","Amagi Hakama","Bath Sandals","Yukumo Sky Hakama","Yukumo Land Hakama","Leather Greaves S","Leather Leggings S","Chainmail Greaves S","Chainmail Leggings S","Hunter's Greaves S","Hunter's Leggings S","Loc Lac Boots S","Loc Lac Gaiters S","Bone Greaves S","Bone Leggings S","Alloy Greaves S","Alloy Leggings S","Bnahabra Boots S","Bnahabra Pants S","Rhenoplos Greaves S","Rhenoplos Leggings S","Jaggi Greaves S","Jaggi Leggings S","Arzuros Greaves S","Arzuros Leggings S","Wroggi Greaves S","Wroggi Leggings S","Lagombi Greaves S","Lagombi Leggings S","Qurupeco Greaves S","Qurupeco Leggings S","Ludroth Greaves S","Ludroth Leggings S","Barroth Greaves S","Barroth Leggings S","Ingot Greaves S","Ingot Leggings S","Baggi Greaves S","Baggi Leggings S","Volvidon Greaves S","Volvidon Leggings S","Rathian Greaves S","Rathian Leggings S","Nibelsnarf Greaves S","Nibel Leggings S","Gigginox Greaves S","Gigginox Leggings S","Nargacuga Greaves S","Nargacuga Leggings S","Barioth Greaves S","Barioth Leggings S","Rathalos Greaves S","Rathalos Leggings S","Uragaan Greaves S","Uragaan Leggings S","Dober Greaves","Dober Leggings","Zinogre  Greaves S","Zinogre Leggings S","Diablos Greaves S","Diablos Leggings S","Tigrex Greaves S","Tigrex Leggings S","Agnaktor Greaves S","Agnaktor Leggings S","Duramboros Greaves S","Duramboros Leggings S","Qurupeco Greaves U","Qurupeco Leggings U","Ludroth Greaves U","Ludroth Leggings U","Barroth Greaves U","Barroth Leggings U","Gigginox Greaves U","Gigginox Leggings U","Nargacuga Greaves U","Nargacuga Leggings U","Barioth Greaves U","Barioth Leggings U","Uragaan Greaves U","Uragaan Leggings U","Diablos Greaves U","Diablos Leggings U","Tigrex Greaves U","Tigrex Leggings U","Agnaktor Greaves U","Agnaktor Leggings U","Golden Lunegreaves","Golden Luneleggings","Silver Solgreaves","Silver Solleggings","Vangis Greaves","Vangis Leggings","Ranger's Espadrilles","Archer's Espadrilles","Guild Bard Boots S","Guild Bard Gaiters S","Scholar's Socks S","Scholar's Sandals S","Mosgharl Roots S","Mosgharl Roots S","Mosgharl Radicals S","Mosgharl Radicals S","Viking Greaves S","Viking Leggings S","Aelucanth Crura S","Aelucanth Tarsi S","Rhopessa Crura S","Rhopessa Tarsi S","Artian Greaves S","Artian Leggings S","Dianthus Shoes","Bellflower Shoes","Damascus Greaves","Damascus Leggings","Grand Yamato Gusoku","Grand Mutsu Gusoku","Grand Hyuga Hakama","Grand Amagi Hakama","Dark Akantor Hessian","Dark Akantor Boots","Ukanlos Hessian","Ukanlos Boots","Escadora Scale","Escadora Scala","Storm Pants","Sky Leggings","Luxury Bath Sandals","Chakra Anklet","Black Leather Chaps","Black Leather Pants","Pirate J Boots","Pirate J Pants","Snake Boots","Snake Shoes","The Boss Boots","The Boss Shoes","UNIQLO Cargo Pants","UNIQLO Cut Pants","Bouya's Jeans","Bouya's Denims","Bouya's Jeans","Bouya's Denims"],"5":["-----","Old Yukumo Grt Sword","Yukumo Great Sword","Yukumo Great Sword+","Yukumo Great Blade","Type 41 Wyvernator","Type 41 Wyvernator+","Remalgalypse","Buster Sword","Buster Sword+","Buster Blade","Ravager Blade","Ravager Blade+","Carbalite Sword","Carbalite Sword+","Brazenwall","Brazenwall+","Crimsonwall","Hidden Blade","Dark of Night","Rugged Great Sword","Chieftain's Grt Swd","High Chief's Grt Swd","Carapace Sword","Carapace Blade","Barroth Smasher","Aurora Blade","Northern Lights","Tiger Agito","Tiger Agito+","Tigrex Great Sword","Black Agito","Black Rex Grt Sword","Bone Blade","Bone Blade+","Bone Slasher","Golem Blade","Golem Blade+","Blade of Talos","Jawblade","Giant Jawblade","Wyvern Jawblade","Valkyrie Blade","Sieglinde","High Sieglinde","Siegmund","High Siegmund","Red Wing","Rathalos Firesword","Rathalos Flamesword","Rathalos Gleamsword","Ludroth Bone Sword","Cataclysm Sword","Cataclysm Sword+","Cataclysm Blade","Quarrel Hornsword","Quarrel Hornsword+","Diablos Hornsword","Icicle Fang","Icicle Fang+","Paladire","Galespike","Simoom Sandbarb","Berserker Sword","Anguish","Vulcanis","Vulcanvil","Vulcamagnon","Rusted Great Sword","Tarnished Grt Sword","Ancient Blade","Elder Monument","Worn Great Sword","Weathered Grt Sword","Epitaph Blade","Wyvern's Perch","Rougish Deathcap","Autumn Rain Bangasa","Rain Killer Bangasa","True Yukumo Grt Swd","True Yukumo Grt Swd+","Cloudcleaver Grt Swd","Usurper's Storm","Despot's Blackstorm","Evil Gathering Cloud","Akantor Doomgiver","Ukanlos Destructor","Alatreon Greatsword","Alatreon Revolution","True Cutter Sword","Houma no Tsurugi","Tenma no Tsurugi"],"12":["-----","Old Yukumo Blade","Yukumo Blade","Yukumo Blade+","Yukumo Longsword","Bleeding Cross","Bleeding Cross+","Mephitic Katana","Crimson Cross","Lost Eden","Iron Katana","Iron Grace","Iron Gospel","Hidden Saber","Hidden Saber+","Deepest Night","Virnar Saber","Depths of Midnight","Tigrex Slasher","Tigrex Slasher+","Tigrex Annihilator","Chainslaughter","Chainslaughter+","Rumbalarum","Rimeblade","Rimeblossom","Rime & Treason","Arzuros Naginata","Arzuros Naginata+","Arzuros Strikequill","Guan Dao","Yan Yue Dao","Mountin Reaper","Mountain Archreaper","Wild Heights","Drowning Shaft","Drowning Shaft+","Douser Bardiche","Enfeebling Glavie","Dispatcher Glavie","Canine Katana","Lupine Katana","Ananta Boneblade","Ananta Boneblade+","Shadowbinder","Guaruga Boneblade","Shadowblade","Dancing Flames","Dancing Hellfire","Wyvern Blade 'Fire'","Wyvern Blade 'Flame'","Wyvern Blade 'Flare'","Wyvern Blade 'Pale'","Diapason","Diapason+","Crimsonfork","Chrome Mazurka","Chrome Waltz","Wroggi Sword","Wroggi Sword+","Nightshade's Bite","Barbarian Blade","Barbarian Blade+","Barbarian 'Sharq'","Reaver 'Cruelty'","Reaver 'Calamity'","Windeater","Soundeater","Zephyr","Hairtail Hairblade","Hairtail Hairblade+","Fresh Hairblade","True Yukumo Blade","True Yukumo Blade+","Spirit-Strike Blade","Usurper's Boltslicer","Despot's Boltbreaker","Evil Flooding Rain","Akantor Widowmaker","Ukanlos Slicer","Dark Claw","Dark Claw 'Demise'","Tessaiga","Tessaiga D","Lightning Works","Supreme King Sword"],"6":["-----","Old Yukumo Saber","Yukumo Saber","Yukumo Saber+","Yukumo Hatchet","Dirty Baron","Dirty Baron+","Dirty Marquis","Hunter's Dagger","Hunter's Dagger+","Assassin's Dagger","Icicle Spike","Icicle Spike+","Nardebosche","Spiked Saber","Clawed Saber","Warrior's Sword","Odyssey","Shadow Saber","Shadow Saber+","Toxic Fang","Soldier's Dagger","Hydra Knife","Hydra Knife+","Deadly Knife","Hypnos Knife","Hypnos Knife+","Morpheus Knife","Bone Kris","Bone Kris+","Bone Tomahawk","Bone Tomahawk+","Qurupeco Chopper","Blood Tabar","Plague Tabar","Baumfäller","Dendrotomy","Djinn","Blazing Falchion","Golden Falchion","Ludroth's Nail","Royal Claw","Royal Claw+","Royal Ludroth Claw","Amethyst Claw","Harmethyst","Hidden Edge","Flash in the Night","Rex Talon","Tigrex Sword","Black Talon","Black Rex Sword","Carapace Mace","Carapace Mace+","Barroth Club","Doomed Soul","Gigas Club","Gigas Club+","Gigas Crusher","Secta Nulo","Secta Uno","Secta Nulo (W)","Secta Uno (W)","Secta Nulo (Y)","Secta Uno (Y)","Secta Nulo (G)","Secta Uno (G)","Secta Du (G)","Jhen Kodachi","Calm Sands","Chak Chak","Chak Chak+","Wagga Wagga","Tusk Gear","Fossil Gear","Skull's Wrath","Rusted Sword","Tarnished Sword","Eternal Strife","Eternal Hate","Worn Sword","Weatheres Sword","Divine Exodus","Cat? Punch","Cat? Punch+","Nyan Nyan Punch","True Yukumo Saber","True Yukumo Saber+","Divine Dancer Saber","Usurper's Firebolt","Despot's Crookbolt","Evil Jade Storm","Ukanlos Soul Hatchet","Alatreon Sword","Alatreon Star"],"16":["-----","Old Yukumo Dual","Yukumo Duals","Yukumo Duals+","Yukumo Slicers","Korunu Waaga","Wandering Rowaaga","Matched Slicers","Matched Slicers+","Dual Slicers","Dual Hatchets","Dual Hatchets+","Hurricane","Cyclone","Sworn Rapiers","Holy Sabers","Rex Slicers","Tigrex Claws","Twin Chainsaws","Twin Chainsaws+","Guillotines","Type 51 Macerators","Type 51 Macerators+","Deathsnarfs","Bone Scythes","Bone Scythes+","Ludroth Pair","Ludroth Pair+","Double Droth","Brother Flames","Brother Blazes","Wyvern Lovers","Wyvern Strife","Diablos Bashers","Diablos Bashers+","Diablos Mashers","Jaggid Shotels","Jaggid Shotels+","Leader's Shotels","Flamestorm","Salamanders","Aqua Stream","Undine","Hidden Gemini","Hidden Gemini+","Night Wings","Virnar Slicers","Midnight Blackwings","Bloodwings","Bloodwings+","Venom Wings","Boltgeist","Double Boltwings","Snow Slicers","Snow Slicers+","Snow Sisters","Wrath & Rancer","Wrathful Predation","Worn Blade","Weathered Blades","Enduring Schism","Plain Dumplings","White Dumplings","Ivory Dumplings","Ice Dumplings","Frost Dumplings","Fire Dumplings","Inferno Dumplings","Thunder Dumplings","Lightning Dumplings","Poison Dumplings","Venom Dumplings","True Yukumo Duals","True Yukumo Duals+","Worship Dance Duals","Usurper's Fulgur","Despot's Blitz","Evil Monsoon","Akantor Blades","Ukanlos Rippers","Pirate J Knives","Hi Pirate J Knives","Korunu Waaga+"],"7":["-----","Old Yukumo Mallet","Yukumo Mallet","Yukumo Mallet+","Yukumo Impact","Binding Bludgeon","Binding Bludgeon+","Armored Gogue","War Hammer","War Hammer+","War Mace","Iron Striker","Iron Striker+","Iron Impact","Kurogane","Iron Devil","Gunhammer","Gunhammer+","Deadeye Revolver","Striped Striker","Tigrex Hammer","Frozen Core","Frozen Core+","Cocytus","Plume Flint","Plume Flint+","Peco Flint","Peco Lectro","Lightning Peco","Red Bludgeon","Huracan Hammer","Leonid Starcrusher","Hummingbird","Pua Kala","Pharmakon","Bone Bludgeon","Bone Bludgeon+","Carapace Hammer","Carapace Hammer+","Barroth Hammer","Ice Crusher","Ice Obliterator","Hard Bone Hammer","Hard Bone Hammer+","Brazenclout","Crimsonclout","Gigas Hammer","Meltroknuckle","Urganatic Hammer","Ludroth Bone Mace","Ludroth Splashammer","Ludroth Splashammer+","Vodyanoy Hammer","Jupiter's Sphere","Jupiter's Sphere+","Duramboros Fellmace","Bull Hammer","Bull Head Hammer","Bull Tusk Hammer","Hidden Breaker","Hidden Breaker+","Night Eternal","Virnar Breaker","Midnight Aeternum","Fang Hammer 'Echo'","Fang Hammer 'Ruin'","Jhen Mohran Hammer","Devil's Due","Devil's Crush","Gaiasp","Gaiarch","Great Gaiarch","Ruster Hammer","Tarnished Hammer","Breath Core Hammer","Lava Core Hammer","Worn Hammer","Weathered Hammer","Pulsating Core","Pumpking","Pumpkingdom","Pumpking Spirit Maul","Egg Hammer","Gargwa Egg Hammer","True Yukumo Mallet","True Yukumo Mallet+","Spirit Mallet","Usurper's Thunder","Despot's Crackle","Evil Mystic Cloud","Ukanlos Avlanche","Alatreon Hammer","Alatreon Metamorph","Demon's Visage"],"17":["-----","Old Yukumo Whistle","Yukumo Whistle","Yukumo Whistle+","Yukumo Horn","Valkyrie Chordmaker","Valkyrie Chordmaker+","Queen's Chordmaker","Gold Chordmaker","Metal Bagpipe","Metal Bagpipe+","Great Bagpipe","Heavy Bagpipe","Heavy Bagpipe+","Fortissimo","Hard Bone Horn","Hard Bone Horn+","Heavy Bone Horn","Hidden Harmonic","Cry in the Night","Qurupeco Horn","Qurupeco Trumpet","Qurupeco Honker","Type 36 Warmonica","Type 36 Warmonica+","Snarfonix","Sandpipe","Sandcrier","Sandscreecher","Ice Kazoo","Glacial Kazoo","Agnakdion","Agnakdion+","Brandoneon","Zurogong Primo","Zurogong Secundo","Zurogong Tertio","Striped Gong","Striped Dragonga","Tigrex Horn","Black Dragonga","Black Tigrex Horn","Bariguiro","Bariguiro+","Algiguiro","Brazengaita","Brazengaita+","Gigas Gaita","Cindervone","Scaldrovone","Droth Drone","Droth Drone+","Droth Roar","Black Coffin","Shadow Coffin","Darkest Coffin","Bloodstopper","Bloodcurtler","Vicello Nulo","Vicello Unu","Vicello Nulo (W)","Vicello Uno (W)","Vicello Nulo (Y)","Vicello Uno (Y)","Vicello Nulo (G)","Vicello Unu (G)","Vicello Du (G)","Worn Horn","Weathered Horn","Avenir's Music Box","Magia Charm","Magia Charmbell","Swell Shell","Swell Shell+","Vertex Shell","True Yukumo Whistle","True Yukumo Whistle+","Chidori Whistle","Usurper's Growl","Despot's Thunderclap","Evil Autumn Typhoon","Akantor Deathknell","Uakanlos Howler","Blitzworks","Giga Blitzworks","Magia Charm+"],"8":["-----","Old Yukumo Lance","Yukumo Lance","Yukumo Lance+","Yukumo Stinger","War Lance","War Lance 'Victory'","Thane Lance","Thane Lance+","Knight Lance","Rampart","Rampart+","Warrior's Spear","Millenium","Babel","Babel+","Elder Babel Spear","Tusk Lance","Tusk Lance+","Sabertooth","Hidden Stinger","Night Rains Black","Tiger Stinger","Tiger Stinger+","Tiger Lance","Black Tiger Stinger","Black Tigrex Lance","Drill Lance","Mega Drill Lance","Giga Drill Lance","Longhorn Spear","Longhorn Spear+","Longtusk Spear","Diablos Lance","Diablos Lance+","Diablos Spear","Blck Tempest","Hard Bone Lance","Hard Bone Lance+","Boros Spear","Temblor Illboros","Red Tail","Hellfire","Spear of Prominence","Plohasta","Rhenohasta","Rugged Lance","Rugged Lance+","Barroth Carver","Spiral Heat","Spiral Heat+","Agnaktor Firelance","Spiral Water","Agnaktor Aqualance","Azure Crest","Azure Crest+","Great Azure","Ludroth Bone Spear","Spiral Lance","Spiral Lance+","Spiral Slash","Bella Nocuus","Bel Nefastro","Shadow Javelin","Shadow Javelin+","Toxic Javelin","Wild Boar Lance","Wild Boar Lance+","Bulldrome Spear","Grief Lance","Fiendish Tower","Blue Crater","Smalt Crater","Doom Crown","Rusted Lance","Tarnished Lance","Undertaker","High Undertaker","Worn Spear","Weathered Spear","Skyscraper","Plegis Needle","Plegis Needle+","Mighty Plegis","Sharq Byte","Sharq Attaq","True Yukumo Lance","True Yukumo Lance+","Divine Lance","Usurper's Coming","Despot's Cacophony","Evil Cloudpiercer","Ukanlos Calamity","Alatreon Lance","Alatreon Gleam","Brain Fox Lance","Hundred Fox Spear"],"14":["-----","Old Yukumo Gunlance","Yukumo Gunlance","Yukumo Gunlance+","Yukumo Burst","Hidden Gunlance","Hidden Gunlance+","Fading Night","Virnar Gunlance","End of Night","Striker's Gunlance","Defender's Gunlance","Imperial Gunlance","Eisenritter","Eisenritter+","Solbite Burst","Ancient Gyrelance","Ancient Gyresmyte","Red Rook","Red Rook+","Silver Rook","Chariot Gun","Type 62 Stormlance","Type 62 Stormlance+","Assault Stormlance","Jaggid Gunlance","Jaggid Gunlance+","Princess Panoply","Princess Panoply+","Ortlinde","Queen's Panoply","Shining Ishtar","Peco Teepee","Peco Teepee+","Dreamy Teepee","Thunder Feather","Thunderbird","Bone Gunlance","Great Bone Gunlance","Wyvern Bone Gunlance","Rex Blast","Rex Blast+","Tigrex Gunlance","Flamethrower","Flamethrower+","Agna Magma","Waterthrower","Agna Aqua","Lagomberator","Lagomberator+","Lagomberatrix","Shattershot","Shatter Ace","Shatter God","Fang Breaker","Fangdemonium","Jhen Mortalis","Worn Gunlance","Weathered Gunlance","Obelisk","Felyoshka","Felicitous Felyoshka","Bamboo Scarecrow","Bamboo Avianward","Bamboo Dragonsbane","True Yukumo Burst","True Yukumo Burst+","Ascended Artillery","Usurper's Roar","Despot's Phlogiston","Evil Auspicious Rain","Akantor Decimator","Ukanlos Hail","Silver Crown","Silver Crown+","Gold Crown","Gold Crown+","Platinum Crown"],"13":["-----","Old Yukumo Switchaxe","Yukumo Switchaxe","Yukumo Switchaxe+","Yukumo Axe","Dragonmaiden Axe","Dragonmaiden Axe+","Gridr's Landmaker","Gridr's Landforger","Heavy Divider","Heavy Divider+","Grunhart","Arzuros Axe","Arzuros Axe+","Arzuros Revelax","Amber Slash","Amber Slash+","Amber Hoarfrost","Azurite Slash Axe","Gale Azurite","Pecospander","Pecospander+","Qurupexspander","Sparqlepeco","Peco Volt","Bone Axe","Bone Axe+","Assault Axe","Assault Axe+","Blitzkrieg","Bastion Blitz","Bone Hacker","Bone Hacker+","Daedalus","Hidden Axe","Hidden Axe+","Night's Crescent","Wild Axe","Wild Axe+","Ground Dasher","Axe Semper Tyrannis","Axe Semper Tyrannis+","Grand Chaos","Axe of Thanatos","Axe of Demons","Fire Tempest","Fire Tempest+","Flame Tempest","Liquid Storm","Aqua Tempest","Binding Roller","Binding Roller+","Vermilingua","Demonbind","Demonbind+","Grand Demonbind","Rough Edge","Tough Break","Soul Breaker","Grim Cat","Grim Cat+","Grimmig Katze","True Yukumo Axe","True Yukumo Axe+","Founder's Switchaxe","Usurper's Downpour","Despot's Cloudburst","Evil White Rain","Akantor Subjugator","Dark Switch Axe","Black Harvest","Pirate J Axe"],"11":["-----","Old Yukumo Crossbow","Yukumo Crossbow","Cross Bowgun","Yukumo Crossbow+","Jaggid Fire","Royal Launcher","Cross Bowgun+","Gourd Shot","Barro Barrel","Jaggid Fire+","Royal Turrent","Cross Blitz","Bandit Fire","Royal Cataract","Poison Stinger","Valkyrie Fire","Demon's Isle","Teasel Shot","Yukumo Rifle","Barro Barrel+","Blizzard Cannon","Hidden Eye","Rathling Gun","Usurper's Crime","Poison Stinger+","Rathling Gun+","Tigrex Tank","Durambarrel","Kettleblower","Durambarrel+","Yukumo Bullet Rain","Barrozooka","Bandit's Rage","Royal Inundation","Hunter's Rifle","Valkyrie Flame","God's Isle","Demon's Island","Crookneck Shot","Aurora Flare","Royal Noah","Sniper Shot","Poison Aftermath","Bloodthirsty Binder","Blizzard Volley","Tabula Blizzara","Valkyrie Blaze","Hidden Eye+","Night Owl","Rathling Doombringer","Avalauncher","Immortal Shackle","Crimson Seeker","Rathling Phoenix","Despot's Wildfire","Tigrex Wargun","Black Tigrex Tank","Taurambarrel","Devil's Grin","God's Island","Kettleblower Deluxe","Blossomayhem","Black Tigrex Panzer","Aldebaran Dreadgun","Devil's Madness","Ukanlos Growl","Evil Flash Flood"],"9":["-----","Old Yukumo Ballista","Yukumo Ballista","Bone Blaster","Yukumo Ballista+","Arzuros Gun","Bone Shooter+","Bone Buster","Spheniscine Slayer","Tropeco Gun","Carrozza Bazooka","Wishing Star","Queen's Longfire","Arzuros Gun+","Type 46 Gunflag I","Tropeco Flambogun","Meteorite","Yukumo Heavy Cannon","Queen's Farflier","Spheniscine Enslaver","Pecopious Gun","Usurper's Tremor","Hidden Gambit","Queen's Carrozza","Type 46 Gunflag II","Dual Threat","Tigrex Howl","Agnaboom","Aquamatic 'Needler'","Jhen Cannon","Yukumo Cannon","Arzuros Rumblegun","Type 46 Gunflag III","Dual Threat+","Carbalite Cannon","Aquamatic 'Fireflash'","Queen's Scionfire","Spheniscine Ruler","Spheniscine Overlord","Arzuros Fishergun","Nibelflage Prototype","Pecopious Thunder","Paco Pico Peco","Baleful Night","Virnar Heavy Rifle","Agnablaster","Jhen Dracannon","Meteor Cannon","Gigant Launcher","Cendrillon","Great Meteor","Despot's Paroxysm","Sinister Midnight","Diablazooka","Nero's Blazooka","Tigrex Howl+","Tigrex Skull","Agna Hellblazer","Avel Agnagun","Aquamatic 'Ashmaker'","Queen's Deityfire","Prosperity Dracannon","Gigant Cannon","Akantor Destroyer","Ukanlos Roar","Chaos Wing","Evil Solstice Shower"],"15":["-----","Old Yukumo Bow","Yukumo Bow","Arko Nulo","Hunter's Bow I","Yukumo Bow+","Wroggy Revolver I","Sponge Gear I","Arko Unu","Hunter's Bow II","Bamboo Taketori","Peckish Peco","Wroggy Revolver II","Sponge Gear II","Arko Nulo (R)","Arko Nulo (W)","Arko Nulo (W)","Hunter's Bow III","Arca Raptora","Wroggy Revolver III","Arko Unu (R)","Arko Unu (W)","Arko Unu (Y)","Type 64 Multibow I","Queen Blaster I","Arca Chaotica","Bamboo Okina","True Yukumo Bow","Famished Peco","Sponge III","Queen Blaster II","Usurper's Rumble I","Ice Crest I","Brazencord I","Hidden Bow I","Type 64 Multibow II","Brazencord II","Tiger Arrow","Diablos Hornbow I","Kelbi Stingshot","Worldseer's Bow","Arca Insantia","Army Vanquisher Bow","Insatiable Peco","Dirty Revolver","Amethyst Gear I","Arko Du (R)","Arko Du (W)","Arko Du (Y)","Hunter's Stoutbow I","Hidden Bow II","Heartbreaker","Amethyst Gear II","Hunter's Stoutbow II","Type 64 Multibow III","Queen Blaster III","Usurper's Rumble II","Ice Crest II","Lithe Saberbow","Brazencord III","Night Flight","Virnar Bow","Amnis","Kelbi Strongshot","Bamboo Kaguya","Amir al Bahr","Scorpion Zinger","Despot's Earlybolt","Edelweiss","Fallenfriede","Gigacles","Midnight Farflight","Tigrex Whisker","Diablos Hornbow II","Cera Coilbender","Worldseer's Proof","Selene Moonbroken","Worldseer's Bounty","Akantor Wrathmaker","Ukanlos Frostbreath","Evil Night Tempest"]},"skills":["","Torso Up","Poison","Paralysis","Sleep","Stun","Mud/Snow","Sense","Health","Rec Speed","Sharpness","Artisan","Fencing","Expert","Sharpener","Guard","Guard Up","Auto-Guard","Reload Spd","Recoil","NormalS Up","PierceS Up","PelletS Up","NormalSAdd","PierceSAdd","PelletSAdd","Crag S Add","ClustS Add","Status","Elemental","BombStrUp","Hunger","Gluttony","Attack","Defense","Protection","HearProtct","Anti-Theft","Wide Area","Backpackng","Fire Res","Water Res","ThunderRes","Ice Res","Dragon Res","Heat Res","Cold Res","WindPress","Gathering","HiSpdGathr","Whim","Fate","Psychic","Rec Level","Combo Rate","Shot Mix","Evasion","Potential","LastingPwr","Stamina","Loading","Precision","Eating","Carving","Quake Res","Evade Dist","Crit Draw","SpeedSetup","Constitutn","Rewards","Perception","FastCharge","PunishDraw","Blight Res","Adversity","Rapid Fire","DungMaster","Antiseptic","PoisonCAdd","ParalyCAdd","SleepCAdd","PowerCAdd","RazorCAdd","Horn","Gunnery","Awaken","Huntsman","Fortitude","Fire Atk","Water Atk","Thundr Atk","Ice Attack","Dragon Atk","CutterSAdd","FatigeCAdd","Debilitate","Slam","KO","FatigueAtk","Sheathe","Will Recov"]};
+
+/* ---------------- helpers ---------------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hex = s => Uint8Array.from(s.match(/../g), h => parseInt(h, 16));
+const xor = (a, b) => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] ^ b[i]; return o; };
+const concat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3800); }
+
+/* ---------------- PSP savedata crypto (mode 5) ---------------- */
+// Ported from PPSSPP sceChnnlsv + MHEF. WebCrypto only does padded AES-CBC, so raw blocks are emulated.
+const K = {
+  game: hex('e305cefaeb46b031859a275bdf32d863'),
+  k3: hex('9802c4e6ec9e9e2ffc634ce42fbb4668'), k10: hex('32295bd5eaf7a34216c88e48ff50d371'),
+  k12: hex('5dc71139d01938bc027fdddcb0837d9d'), k64: hex('03b302e85ff381b13b8daa2a90ff5e61'),
+  c19cc: hex('7044a3aeef5da5f2857ff2d694f5363b'), c19dc: hex('ec6d29592635a57f972a0dbca3263300'),
+  h19bc: hex('cb15f407f96a523c04b9b2ee5c53fa86'),
+};
+const keys = new Map();
+function aesKey(raw) {
+  const id = raw.join();
+  if (!keys.has(id)) keys.set(id, crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['encrypt', 'decrypt']));
+  return keys.get(id);
+}
+async function cbcEnc(raw, data) {
+  const out = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: new Uint8Array(16) }, await aesKey(raw), data);
+  return new Uint8Array(out, 0, data.length); // drop the padding block
+}
+async function cbcDec(raw, data) {
+  // Append a block that decrypts to valid PKCS#7 padding so WebCrypto accepts raw ciphertext.
+  const last = data.subarray(data.length - 16);
+  const fake = await cbcEnc(raw, xor(new Uint8Array(16).fill(16), last));
+  const out = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: new Uint8Array(16) }, await aesKey(raw), concat(data, fake));
+  return new Uint8Array(out);
+}
+async function cmac(raw, data) { // data: whole 16-byte blocks
+  const L = await cbcEnc(raw, new Uint8Array(16)), k1 = new Uint8Array(16);
+  for (let i = 0; i < 15; i++) k1[i] = ((L[i] << 1) | (L[i + 1] >> 7)) & 255;
+  k1[15] = ((L[15] << 1) & 255) ^ (L[0] & 0x80 ? 0x87 : 0);
+  const m = data.slice(), n = m.length;
+  for (let i = 0; i < 16; i++) m[n - 16 + i] ^= k1[i];
+  return (await cbcEnc(raw, m)).slice(n - 16);
+}
+async function keystream(header, blocks) {
+  const seed = xor(await cbcDec(K.k12, xor(xor(header, K.game), K.c19dc)), K.c19cc).subarray(0, 12);
+  const ctr = new Uint8Array(blocks * 16), dv = new DataView(ctr.buffer);
+  for (let i = 0; i < blocks; i++) { ctr.set(seed, i * 16); dv.setUint32(i * 16 + 12, i + 1, true); }
+  return cbcDec(K.k64, ctr);
+}
+async function pspDecrypt(enc) {
+  if (enc.length % 16 || enc.length <= 16) throw new Error('MHP3RD.BIN com tamanho inválido.');
+  const body = enc.subarray(16);
+  return xor(body, await keystream(enc.subarray(0, 16), body.length / 16));
+}
+async function pspEncrypt(plain) {
+  const header = crypto.getRandomValues(new Uint8Array(16));
+  return concat(header, xor(plain, await keystream(header, plain.length / 16)));
+}
+const fileHash = async enc => cbcEnc(K.k10, xor(xor(await cmac(K.k10, enc), K.h19bc), K.game));
+
+/* ---------------- PARAM.SFO ---------------- */
+function sfoFind(sfo, key) {
+  const dv = new DataView(sfo.buffer, sfo.byteOffset, sfo.byteLength);
+  const kt = dv.getUint32(8, true), dt = dv.getUint32(12, true), n = dv.getUint32(16, true);
+  for (let i = 0; i < n; i++) {
+    const ko = dv.getUint16(20 + i * 16, true), len = dv.getUint32(24 + i * 16, true), off = dv.getUint32(32 + i * 16, true);
+    let k = ''; for (let p = kt + ko; sfo[p]; p++) k += String.fromCharCode(sfo[p]);
+    if (k === key) return { off: dt + off, len };
+  }
+  throw new Error(`PARAM.SFO sem ${key}.`);
+}
+function sfoEntry(sfo) {
+  const { off } = sfoFind(sfo, 'SAVEDATA_FILE_LIST'), want = 'MHP3RD.BIN';
+  for (let e = off; e < off + 3168; e += 32) {
+    let name = ''; for (let p = e; p < e + 13 && sfo[p]; p++) name += String.fromCharCode(sfo[p]);
+    if (name === want) return e + 13;
+  }
+  throw new Error('PARAM.SFO não lista MHP3RD.BIN.');
+}
+async function sfoUpdate(sfo, enc) {
+  const s = concat(sfo, new Uint8Array((16 - sfo.length % 16) % 16));
+  s.set(await fileHash(enc), sfoEntry(s));
+  const p = sfoFind(s, 'SAVEDATA_PARAMS').off;
+  s.fill(0, p, p + 128);
+  s.fill(1, p + 0x20, p + 0x30); // console-bound hash: PPSSPP writes 0x01s too
+  s[p] = 0x41;
+  s.set(xor(await cmac(K.k10, s), K.h19bc), p + 0x70);
+  s.set(await cmac(K.k3, s), p + 0x10);
+  return s.slice(0, sfo.length);
+}
+
+/* ---------------- MHP3rd game layer ---------------- */
+const ENC = hex('a93cdd96fe8e07cddfa28782d484b57de4f7f0a54d7a0d113dff42b813fcd1f54f01026c316337471922b986f11f0f35ce28260e2a9a51b4911758535c04eb8b7456b2e99c30596797d34c41bf2db35212fb7ca009a671cb7b3810445a6b8a1e752b215edaed607f8dc3a3eade77efe0298c6e16690b0aa420ba43ca9d7e6593896f9e955f578f08bee2db6a70e6f86dcce8cf9ff23faffd1df34e68aab7ad88393e76a1d63b00b0e5bd64c1c64b2c1579f94ad8ab18c9d0d550e790ae3aa8bbe3c82f6661c272dcf623545b271c9283c0c4819873ec8534361ad245bca7149beec5b1ac557848faf4c725625d0c4080461bd9944906b6e13203990533242ed7');
+const DEC = new Uint8Array(256); ENC.forEach((v, i) => DEC[v] = i);
+const SALT = new TextEncoder().encode('VQ(DOdIO9?X3!2GmW#XF');
+const tr = (b, t) => { const o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = t[b[i]]; return o; };
+function xorStream(b, seed) {
+  let k0 = (seed >>> 16) || 0xdfa3, k1 = (seed & 0xffff) || 0x215f;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let i = 0; i + 4 <= b.length; i += 4) {
+    k0 = k0 * 0xdfa3 % 0xffef; k1 = k1 * 0x215f % 0xff8f;
+    dv.setUint32(i, (dv.getUint32(i, true) ^ ((k0 << 16) | k1)) >>> 0, true);
+  }
+  return b;
+}
+const sha1 = async b => new Uint8Array(await crypto.subtle.digest('SHA-1', b));
+async function gameDecrypt(buf) {
+  const seed = new DataView(tr(tr(buf.slice(-4), DEC), DEC).buffer).getUint32(0, true);
+  const b = tr(xorStream(tr(buf.subarray(0, buf.length - 4), DEC), seed), DEC);
+  const data = b.subarray(0, b.length - 20);
+  if (!same(await sha1(concat(data.subarray(0, data.length - 12), SALT)), b.subarray(b.length - 20)))
+    throw new Error('O conteúdo não confere (o arquivo está corrompido ou não é do MHP3rd).');
+  return data.slice();
+}
+async function gameEncrypt(data) {
+  const md = await sha1(concat(data.subarray(0, data.length - 12), SALT));
+  const seed = crypto.getRandomValues(new Uint16Array(1))[0];
+  const s = new Uint8Array(4); new DataView(s.buffer).setUint32(0, seed, true);
+  return concat(tr(xorStream(tr(concat(data, md), ENC), seed), ENC), tr(tr(s, ENC), ENC));
+}
+
+/* ---------------- zip (read: store/deflate, write: store) ---------------- */
+const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+async function unzip(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e = buf.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Esse .zip não abriu.');
+  const count = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const path = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + xl + cl;
+    if (path.endsWith('/')) continue;
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    let data = buf.subarray(start, start + csize);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else if (method !== 0) continue;
+    out.push({ path, data });
+  }
+  return out;
+}
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), h = new Uint8Array(30), c = new Uint8Array(46);
+    const hv = new DataView(h.buffer), cv = new DataView(c.buffer);
+    hv.setUint32(0, 0x04034b50, true); hv.setUint16(4, 20, true); hv.setUint16(6, 0x800, true);
+    hv.setUint16(10, time, true); hv.setUint16(12, date, true); hv.setUint32(14, crc, true);
+    hv.setUint32(18, f.data.length, true); hv.setUint32(22, f.data.length, true); hv.setUint16(26, name.length, true);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x800, true);
+    cv.setUint16(12, time, true); cv.setUint16(14, date, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, f.data.length, true); cv.setUint32(24, f.data.length, true); cv.setUint16(28, name.length, true);
+    cv.setUint32(42, off, true);
+    parts.push(h, name, f.data); cd.push(c, name);
+    off += 30 + name.length + f.data.length;
+  }
+  const cdBytes = concat(...cd), end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdBytes.length, true); ev.setUint32(16, off, true);
+  return concat(...parts, cdBytes, end);
+}
+
+/* ---------------- save layout ---------------- */
+const SLOT = 0x60000;
+const O = { name: 0x800, sex: 0x81b, equip: 0x968, box: 0x3848, pouch: 0x4fb8, card: 0x58dd4, yukumo: 0x5d420, money: 0x5d428, cats: 0x5da98 };
+const NAME_UNITS = 13, CAT_STRIDE = 0xa0, CAT_COUNT = 25, TALISMAN = 0x65;
+const LIMITS = { money: 9999999, yukumo: 9999999, catLevel: 20, catLoyalty: 30 };
+const LISTS = { pouch: { off: O.pouch, n: 24 }, box: { off: O.box, n: 1000 } };
+const TYPES = [[0x05, 'Great Sword'], [0x0c, 'Long Sword'], [0x06, 'Sword & Shield'], [0x10, 'Dual Blades'], [0x07, 'Hammer'],
+  [0x11, 'Hunting Horn'], [0x08, 'Lance'], [0x0e, 'Gunlance'], [0x0d, 'Switch Axe'], [0x0b, 'Light Bowgun'], [0x09, 'Heavy Bowgun'],
+  [0x0f, 'Bow'], [0x04, 'Cabeça'], [0x00, 'Peito'], [0x01, 'Braços'], [0x02, 'Cintura'], [0x03, 'Pernas']];
+const TYPE_NAME = new Map(TYPES);
+DB.skills[1] = DB.skills[1] || 'Torso Up';
+
+function labelSet(names) {
+  const seen = {}; names.forEach(n => seen[n] = (seen[n] || 0) + 1);
+  const labels = names.map((n, i) => (i === 0 || !n || n.startsWith('---')) ? '' : (seen[n] > 1 ? `${n} #${i}` : n));
+  const by = new Map(); labels.forEach((l, i) => l && by.set(l.toLowerCase(), i));
+  return { labels, by };
+}
+const ITEMS = labelSet(DB.items);
+const EQ = Object.fromEntries(Object.entries(DB.eq).map(([c, n]) => [c, labelSet(n)]));
+const SKILL_OPTS = DB.skills.map((n, i) => [i, n]).filter(([i, n]) => i && n).sort((a, b) => a[1].localeCompare(b[1]));
+function lookup(set, text) {
+  const t = text.trim(); if (!t) return 0;
+  const m = t.match(/^#?(\d+)$/); if (m && set.labels[+m[1]]) return +m[1];
+  const exact = set.by.get(t.toLowerCase()); if (exact) return exact;
+  const hit = set.labels.filter(l => l && l.toLowerCase().includes(t.toLowerCase()));
+  return hit.length === 1 ? set.by.get(hit[0].toLowerCase()) : -1;
+}
+
+/* ---------------- item types (ids are grouped by type in the game itself) ---------------- */
+const CATS = [
+  ['Cura e status', [8, 17], [24, 32]], ['Força e defesa', [18, 23], [35, 38]], ['Armadilhas e captura', [34, 34], [68, 73]],
+  ['Barris e bombas', [58, 58], [74, 83]], ['Facas, luz e fumaça', [52, 57], [59, 67]], ['Carne, peixe assado e iscas', [39, 51], [138, 142]],
+  ['Picaretas, redes e ferramentas', [84, 91], [143, 149]], ['Munição', [92, 128]], ['Revestimentos de arco', [130, 137]],
+  ['Plantas, cogumelos e sementes', [150, 182]], ['Minérios e madeira', [183, 185], [217, 234]], ['Peixes', [186, 200]], ['Insetos', [201, 216]],
+  ['Ossos', [235, 247]], ['Esferas de armadura', [803, 807]], ['Joias e pedras de joia', [811, 978]], ['Amuletos por avaliar', [808, 810]],
+  ['Livros de combinação', [1, 7], [33, 33]], ['Relíquias enferrujadas', [596, 601]], ['Ingressos, moedas e provas', [602, 646]],
+  ['Livros de monstros', [647, 669]], ['Retalhos (scraps)', [733, 802]], ['Só existe durante a quest', [670, 732]],
+  ['Partes comuns de monstro', [248, 270]], ['Monstros pequenos', [271, 291]], ['Bulldrome', [292, 296]], ['Great Jaggi', [297, 306]],
+  ['Great Wroggi', [307, 315]], ['Great Baggi', [316, 323]], ['Arzuros', [324, 329]], ['Lagombi', [330, 337]], ['Volvidon', [338, 342]],
+  ['Qurupeco', [343, 353]], ['Ludroth', [354, 368]], ['Barroth', [369, 383]], ['Nibelsnarf', [384, 390]], ['Gigginox', [391, 403]],
+  ['Rathian', [404, 415]], ['Rathalos', [416, 430]], ['Zinogre', [431, 443]], ['Nargacuga', [444, 459]], ['Barioth', [460, 475]],
+  ['Uragaan', [476, 487]], ['Duramboros', [488, 498]], ['Tigrex', [499, 513]], ['Diablos', [514, 526]], ['Agnaktor', [527, 548]],
+  ['Jhen Mohran', [549, 557]], ['Deviljho', [558, 565]], ['Akantor', [566, 572]], ['Ukanlos', [573, 579]], ['Alatreon', [580, 587]], ['Amatsu', [588, 595]],
+].map(([name, ...r]) => ({ name, ids: r.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i)) }));
+const CAT_QUEST = CATS.findIndex(c => c.name.startsWith('Só existe')), CAT_MON = CATS.findIndex(c => c.name.startsWith('Partes comuns'));
+const CAT_OF = []; CATS.forEach((c, k) => c.ids.forEach(id => CAT_OF[id] = k));
+console.assert(DB.items.every((_, id) => id === 0 || id === 129 || CAT_OF[id] >= 0) && CATS.reduce((n, c) => n + c.ids.length, 0) === DB.items.length - 2, 'item types');
+const bulkIds = cat => cat === 'all' ? CATS.flatMap((c, k) => k === CAT_QUEST ? [] : c.ids) : CATS[+cat].ids;
+
+/* ---------------- village quests ---------------- */
+// One 8-byte group per star from 0x5018; quest 305 = star 3, bit 4. Lists below come from the game's own tables.
+const QUESTS = {"1":[["Harvest 'Shroom","Deliver 10 Unique Mushrooms"],["Prescription Pick-Up","Deliver 3 Kelbi Horns"],["Jaggi Takedown","Slay 5 Jaggi"],["Bully the Bullfango","Slay 3 Bullfangos"],["Harbinger of Terror","Deliver 5 Royal Honey"]],"2":[["Harvest Tour: Misty Peaks","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Sandy Plains","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Flooded Forest","Survive until Time Over or Deliver the Paw Pass Ticket"],["Blue Bear: Arzuros","Hunt the Arzuros"],["Forest Murmur","Hunt the Bulldrome"],["Forest Murmur","Hunt the Bulldrome"],["Field Trip","Hunt the Great Jaggi"],["Jaggia Extermination!","Slay 3 Jaggia"],["Under the Yolk","Deliver 3 Gargwa Eggs"],["An Afternoon in the Forest","Deliver 5 Ripened Mushrooms"],["Pain in the Plains","Hunt the Great Jaggi"],["Bring Peace to the Sandy Plains!","Slay 10 Jaggi"],["Ancients? Crystal Bones!","Deliver 5 Crystal Bones"],["Quick and Strong Bulldrome!","Hunt the Bulldrome"],["Fanged Beast Taking a Bath","Hunt the Arzuros"],["No Love for Ludroth","Slay 5 Ludroth"],["Poisonous Wroggi","Slay 10 Wroggi"],["Hair of the Dog","Deliver 5 Slagtoth Oils"]],"3":[["Harvest Tour: Deserted Island","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Tundra","Survive until Time Over or Deliver the Paw Pass Ticket"],["Dancing Qurupeco","Hunt the Qurupeco"],["Violent Carnival!","Slay 10 Bullfango"],["Leading the Charge!","Hunt the Barroth"],["Chasing the Trickster!!","Hunt the Qurupeco"],["Rhenoplos Rampage","Slay 8 Rhenoplos"],["Delicious Swimmers on Desert?","Deliver 5 Monster Guts"],["Toxic Troublemaker","Hunt the Great Wroggi"],["Save our Boat","Hunt the Royal Ludroth"],["Facing Delicacy?","Slay 20 Bnahabra"],["Big Game Hunting","Hunt the Great Jaggi"],["Current Events","Hunt the Royal Ludroth"],["Pirates on a Deserted Island","Slay 10 Ludroth"],["Unique Mushrooms Make Future","Deliver 15 Unique Mushrooms"],["Bulldrome Onslaught","Hunt 2 Bulldrome"],["The Snowbound Slider","Hunt the Lagombi"],["Hypnotic Blue","Slay 10 Baggi"],["Designer Antlers","Deliver 5 Anteka Antlers"]],"4":[["Harvest Tour: Volcano","Survive until Time Over or Deliver the Paw Pass Ticket"],["Dancing at Misty Peaks!?!","Hunt the Rathian"],["Rockslide","Hunt the Volvidon"],["Sand Table Manners","Hunt the Nibelsnarf"],["Queen's Challenge","Hunt the Rathian"],["Quropeco Bird Hunting!","Hunt the Qurupeco"],["Deserted Island Dustup","Hunt 2 Arzuros"],["Sleep Traps","Hunt the Great Baggi"],["The Creeping Venom","Hunt the Gigginox"],["On Thin Ice","Hunt 2 Lagombi"],["Advance! Tundra Expedition","Slay 20 Baggi"],["Cold Stones","Deliver 8 Bloodstones"],["Walk 'N' Roll","Hunt the Volvidon"],["Field Study","Hunt 2 Great Wroggi"],["Roll the Uroktor","Slay 8 Uroktor"],["Poison Rain","Slay 20 Wroggi"],["Hidden Coal","Deliver 15 Coal"]],"5":[["Howl at the Moon","Hunt the Zinogre"],["Hungry Eyes","Hunt the Nargacuga"],["Jumping At Shadows","Hunt the Nargacuga"],["Terrible Twosome","Hunt 2 Royal Ludroth"],["King of the Sky!","Hunt the Rathalos"],["Stop the Intruder","Hunt the Zinogre"],["The Lost Expedition","Hunt the Barioth"],["A Fight Against Sleep","Hunt 2 Great Baggi"],["The Volcano's Fury!","Hunt the Uragaan"],["In Need of a Hero","Hunt the Rathalos"],["Knuckle Balls of the Volcano","Hunt 2 Volvidon"],["Watch Your Step","Slay 15 Uroktor"],["A Flood of Queens","Hunt 3 Rathian consecutively"],["Embraced by Silver","Hunt the Main Monsters"],["Aggressive Pair","Hunt the Main Monsters"],["A Fight Without Honor!","Hunt the Main Monsters"],["Island Visitor","Hunt the Main Monsters"]],"6":[["Hammer Time","Hunt the Duramboros"],["Horned Wyvern Hunt","Hunt the Diablos"],["Tigrex Interception","Hunt the Tigrex"],["Duramboros Watershed","Hunt the Duramboros"],["Mountain Storm Flooding","Hunt the Duramboros and Royal Ludroth"],["Roar of the Tundra","Hunt the Tigrex"],["Dancing White Wind","Hunt 2 Barioth"],["Battle of the Tundra","Hunt the Tigrex and Gigginox"],["Leviathan in the Fire!","Hunt the Agnaktor"],["Rumbling Volcano","Hunt 2 Uragaan"],["Heaven and Earth!","Hunt the Rathalos and Rathian"],["Fast Lightning Defense","Hunt the Main Monsters"],["Sandy Plains Aid Request","Hunt the Main Monsters"],["The Twin Flame","Hunt the Main Monsters"],["Rumble in the Great Desert","Slay a Jhen Mohran or repel it"],["The Last Supper","Hunt the Main Monsters"]]};
+const Q_KEY = { 1: [103, 104, 105], 2: [205, 211, 216, 217], 3: [305, 309, 313, 317], 4: [404, 408, 409, 413], 5: [503, 507, 509, 510], 6: [602, 603, 609] };
+const Q_URG = { 1: 204, 2: 303, 3: 402, 4: 501, 5: 601, 6: 615 }; // clearing Q_URG[n] opens star n+1
+const Q_KEYS = new Set(Object.values(Q_KEY).flat()), Q_URGS = new Set(Object.values(Q_URG));
+const Q_ALL = Object.entries(QUESTS).flatMap(([st, l]) => l.map((_, i) => st * 100 + i + 1));
+const qOff = q => [0x5018 + ((q / 100 | 0) - 1) * 8 + ((q % 100 - 1) >> 3), 1 << ((q % 100 - 1) & 7)];
+const qDone = q => { const [o, b] = qOff(q); return !!(u8(o) & b); };
+const qSet = (q, on) => { const [o, b] = qOff(q); w8(o, on ? u8(o) | b : u8(o) & ~b); };
+const starsOpen = () => { for (let n = 5; n >= 1; n--) if (qDone(Q_URG[n])) return n + 1; return 1; };
+const qUpTo = (n, all) => [...new Set(Q_ALL.filter(q => (q / 100 | 0) <= n && (all || Q_KEYS.has(q)))
+  .concat(Array.from({ length: n }, (_, i) => Q_URG[i + 1])))];
+// Yukumo farm: facility levels (7 bytes) and the mask of facility tutorials already seen
+const FARM = 0x5eaa8, FARM_LEN = 8, FARM_SEEN = 0x5ec1c;
+const farmAt = k => S.data.subarray(k * SLOT + FARM, k * SLOT + FARM + FARM_LEN);
+
+let S = null; // { files, sfo, orig, data, base }
+const dv = () => new DataView(S.data.buffer);
+const u8 = o => S.data[S.base + o];
+const u16 = o => dv().getUint16(S.base + o, true);
+const u32 = o => dv().getUint32(S.base + o, true);
+const w8 = (o, v) => { S.data[S.base + o] = v; dirty(); };
+const w16 = (o, v) => { dv().setUint16(S.base + o, v, true); dirty(); };
+const w32 = (o, v) => { dv().setUint32(S.base + o, v, true); dirty(); };
+function readStr(o, units) {
+  let s = ''; for (let i = 0; i < units; i++) { const c = u16(o + i * 2); if (!c) break; s += String.fromCharCode(c); }
+  return s;
+}
+function writeStr(o, units, s) {
+  for (let i = 0; i < units; i++) dv().setUint16(S.base + o + i * 2, i < s.length ? s.charCodeAt(i) : 0, true);
+  dirty();
+}
+const slotName = k => { const save = S.base; S.base = k * SLOT; const n = readStr(O.name, NAME_UNITS); S.base = save; return n; };
+const entry = i => S.data.subarray(S.base + O.equip + i * 12, S.base + O.equip + i * 12 + 12);
+const catBase = k => O.cats + k * CAT_STRIDE;
+
+// Bytes 2-3 (little endian): rarity-1 in bits 0-3, skill 1 points+30 in bits 4-9, skill 2 points+30 in bits 10-15.
+const CHARM_MAX = 20;
+function decodeCharm(e) {
+  const v = e[2] | (e[3] << 8);
+  return { rarity: 1 + (v & 15), p1: ((v >> 4) & 63) - 30, p2: (v >> 10) - 30, s1: e[4] & 0x7f, s2: (e[4] >> 7) + ((e[5] & 0x3f) << 1), slots: e[5] >> 6 };
+}
+function encodeCharm(c) {
+  const v = ((c.rarity - 1) & 15) | ((c.p1 + 30) & 63) << 4 | (((c.s2 ? c.p2 : 0) + 30) & 63) << 10;
+  return [1, TALISMAN, v & 255, v >> 8, (c.s1 & 0x7f) | ((c.s2 & 1) << 7), ((c.slots & 3) << 6) | ((c.s2 >> 1) & 0x3f), 0, 0, 0, 0, 0, 0];
+}
+{ // known talismans from public cheat codes: HearProtct 15 + FastCharge 10, Expert 20 + HearProtct 15
+  const t = (b, w) => { const c = decodeCharm(b); console.assert(w.every((x, i) => x === [c.s1, c.p1, c.s2, c.p2][i]) && encodeCharm(c).slice(0, 6).every((x, i) => x === b[i]), 'charm codec', b, c); };
+  t([1, 0x65, 0xd6, 0xa2, 0xa4, 0xe3], [36, 15, 71, 10]); t([1, 0x65, 0x26, 0xb7, 0x0d, 0xd2], [13, 20, 36, 15]);
+}
+const charmText = c => [c.s1 && `${DB.skills[c.s1]} ${c.p1 > 0 ? '+' : ''}${c.p1}`, c.s2 && `${DB.skills[c.s2]} ${c.p2 > 0 ? '+' : ''}${c.p2}`]
+  .filter(Boolean).join(', ') + ` · ${c.slots} slot${c.slots === 1 ? '' : 's'}`;
+
+/* ---------------- loading ---------------- */
+async function collect(fileList) {
+  let files = [];
+  for (const f of fileList) {
+    const data = new Uint8Array(await f.file.arrayBuffer());
+    if (/\.zip$/i.test(f.path)) files = files.concat(await unzip(data));
+    else files.push({ path: f.path, data });
+  }
+  const base = p => p.split('/').pop().toUpperCase();
+  const bin = files.find(f => base(f.path) === 'MHP3RD.BIN');
+  if (!bin) throw new Error('Não achei o MHP3RD.BIN. Escolha a pasta ULJM05800 (a que tem MHP3RD.BIN dentro) ou o .zip dela.');
+  const dir = bin.path.slice(0, bin.path.length - base(bin.path).length);
+  const siblings = files.filter(f => f.path.slice(0, f.path.length - base(f.path).length) === dir);
+  const sfo = siblings.find(f => base(f.path) === 'PARAM.SFO') || files.find(f => base(f.path) === 'PARAM.SFO');
+  if (!sfo) throw new Error('Falta o PARAM.SFO. Ele fica na mesma pasta do MHP3RD.BIN.');
+  const others = siblings.filter(f => !['MHP3RD.BIN', 'PARAM.SFO'].includes(base(f.path)));
+  return { bin: bin.data, sfo: sfo.data, others: others.map(f => ({ name: f.path.split('/').pop(), data: f.data })) };
+}
+async function openSave(fileList) {
+  const err = $('#loadErr'); err.hidden = true;
+  document.body.classList.add('busy');
+  try {
+    if (!crypto.subtle) throw new Error('Este navegador não liberou a criptografia necessária. Tente Chrome, Edge ou Firefox atualizados.');
+    const { bin, sfo, others } = await collect(fileList);
+    const data = await gameDecrypt(await pspDecrypt(bin));
+    let hashOk = true;
+    try { hashOk = same(await fileHash(bin), sfo.subarray(sfoEntry(sfo), sfoEntry(sfo) + 16)); } catch { hashOk = false; }
+    S = { others, sfo, orig: data.slice(), data, base: 0, tab: S?.tab || remembered() || 'hunter' };
+    const first = [0, 1, 2].find(k => u16At(k * SLOT + O.name)) ?? 0;
+    S.base = first * SLOT;
+    $('#landing').hidden = true; $('#app').hidden = false; $('#barActions').hidden = false; $('#doneBox').hidden = true;
+    fillSlots(); setClean(); render();
+    toast(hashOk ? 'Save aberto e verificado.' : 'Save aberto. Aviso: a assinatura do PARAM.SFO não batia; ela será refeita ao baixar.');
+  } catch (e) {
+    err.textContent = e.message || String(e); err.hidden = false;
+  } finally { document.body.classList.remove('busy'); }
+}
+const u16At = o => new DataView(S.data.buffer).getUint16(o, true);
+const fromInput = input => [...input.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }));
+async function fromEntry(entry, prefix = '') {
+  if (entry.isFile) return [{ path: prefix + entry.name, file: await new Promise((res, rej) => entry.file(res, rej)) }];
+  const reader = entry.createReader(); let all = [];
+  for (;;) {
+    const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+    if (!batch.length) break;
+    for (const e of batch) all = all.concat(await fromEntry(e, prefix + entry.name + '/'));
+  }
+  return all;
+}
+
+/* ---------------- state chrome ---------------- */
+function snap(label) { S.undo = { data: S.data.slice(), label }; }
+function showUndo() { const b = $('#undoBtn'); b.hidden = !S.undo; if (S.undo) b.textContent = `Desfazer: ${S.undo.label}`; }
+function dirty() { S.dirty = true; const s = $('#status'); s.textContent = 'Alterações não baixadas'; s.classList.add('dirty'); }
+function setClean() { S.dirty = false; const s = $('#status'); s.textContent = 'Sem alterações'; s.classList.remove('dirty'); }
+function remembered() { try { return localStorage.getItem('mhp3-tab'); } catch { return null; } }
+function fillSlots() {
+  const sel = $('#slotSel');
+  sel.innerHTML = [0, 1, 2].map(k => { const n = slotName(k); return `<option value="${k}" ${n ? '' : 'disabled'}>${k + 1} · ${esc(n || 'vazio')}</option>`; }).join('');
+  sel.value = S.base / SLOT;
+}
+function counts() {
+  const used = (off, n, size) => { let c = 0; for (let i = 0; i < n; i++) if (S.data[S.base + off + i * size] || S.data[S.base + off + i * size + 1]) c++; return c; };
+  let charms = 0, cats = 0;
+  for (let i = 0; i < 1000; i++) if (entry(i)[1] === TALISMAN && entry(i)[0]) charms++;
+  for (let k = 0; k < CAT_COUNT; k++) if (u16(catBase(k))) cats++;
+  return { pouch: used(O.pouch, 24, 4), box: used(O.box, 1000, 4), equip: used(O.equip, 1000, 12), charms, cats, quests: Q_ALL.filter(qDone).length };
+}
+function renderCounts() {
+  const c = counts();
+  $('#n-pouch').textContent = `${c.pouch}/24`; $('#n-box').textContent = `${c.box}/1000`;
+  $('#n-equip').textContent = `${c.equip}/1000`; $('#n-charms').textContent = c.charms; $('#n-cats').textContent = c.cats;
+  $('#n-quests').textContent = `${c.quests}/${Q_ALL.length}`;
+  return c;
+}
+
+/* ---------------- suggestion list ---------------- */
+// Own list instead of <datalist>: the native popup never opens inside the Claude app.
+const sugg = $('#sugg');
+let sInput = null, sItems = [], sAt = 0;
+const setOf = inp => inp.dataset.src === 'items' ? ITEMS : EQ[inp.dataset.src];
+function matches(set, text, inp) {
+  const only = inp.id === 'add-item' && view.cat !== 'all' ? new Set(CATS[+view.cat].ids) : null;
+  const t = text.trim().toLowerCase(), all = set.labels.filter((l, i) => l && (!only || only.has(i)));
+  if (!t || set.by.has(t)) return all; // nothing typed, or a finished name: offer everything
+  const hit = all.filter(l => l.toLowerCase().includes(t));
+  return hit.sort((a, b) => b.toLowerCase().startsWith(t) - a.toLowerCase().startsWith(t));
+}
+function openSugg(inp) {
+  sInput = inp; sItems = matches(setOf(inp), inp.value, inp);
+  sAt = Math.max(0, sItems.findIndex(l => l.toLowerCase() === inp.value.trim().toLowerCase()));
+  sugg.innerHTML = sItems.length ? sItems.map((l, i) => `<li role="option" data-i="${i}" aria-selected="${i === sAt}">${esc(l)}</li>`).join('')
+    : '<li class="none">Nada com esse nome. Os nomes estão em inglês.</li>';
+  sugg.hidden = false; placeSugg(); markSugg();
+}
+function placeSugg() {
+  if (!sInput?.isConnected) return closeSugg();
+  const r = sInput.getBoundingClientRect(), below = innerHeight - r.bottom - 12, up = below < 160 && r.top > below;
+  sugg.style.maxHeight = clamp(up ? r.top - 12 : below, 90, 280) + 'px';
+  sugg.style.width = Math.min(Math.max(r.width, 220), innerWidth - 16) + 'px';
+  sugg.style.left = clamp(r.left, 8, Math.max(8, innerWidth - sugg.offsetWidth - 8)) + 'px';
+  sugg.style.top = (up ? r.top - sugg.offsetHeight - 4 : r.bottom + 4) + 'px';
+}
+function markSugg() {
+  [...sugg.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === sAt && sItems.length > 0)));
+  const li = sugg.children[sAt];
+  if (li) sugg.scrollTop = clamp(sugg.scrollTop, li.offsetTop + li.offsetHeight - sugg.clientHeight + 4, li.offsetTop - 4);
+}
+function closeSugg() { sugg.hidden = true; sInput = null; }
+function pickSugg(i) {
+  const inp = sInput; if (!inp || !sItems[i]) return;
+  inp.value = sItems[i]; inp.classList.remove('bad'); closeSugg();
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
+}
+sugg.addEventListener('mousedown', e => e.preventDefault()); // keep the field focused
+sugg.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pickSugg(+li.dataset.i); });
+window.addEventListener('scroll', e => { if (sInput && e.target !== sugg) placeSugg(); }, true);
+window.addEventListener('resize', () => sInput && placeSugg());
+const typeOptions = cur => TYPES.map(([c, n]) => `<option value="${c}" ${c === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+const skillOptions = (cur, none) => (none ? `<option value="0" ${cur ? '' : 'selected'}>— nenhuma</option>` : '') +
+  SKILL_OPTS.map(([i, n]) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+
+/* ---------------- render ---------------- */
+const view = { q: '', empties: false, type: 'all', cat: 'all', qN: 1, qAll: false };
+function render() {
+  closeSugg(); showUndo();
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === S.tab)));
+  const c = renderCounts();
+  const p = $('#panel');
+  if (S.tab === 'hunter') p.innerHTML = hunterView(c);
+  else if (S.tab === 'pouch' || S.tab === 'box') p.innerHTML = itemView(S.tab);
+  else if (S.tab === 'equip') p.innerHTML = equipView();
+  else if (S.tab === 'charms') p.innerHTML = charmView();
+  else if (S.tab === 'quests') p.innerHTML = questView();
+  else p.innerHTML = catView();
+}
+
+function hunterView(c) {
+  const sex = u8(O.sex);
+  return `<section class="panel">
+    <div class="panel-head"><h2>Caçador</h2><p>Slot ${S.base / SLOT + 1} do save</p></div>
+    <div class="form">
+      <label class="fld"><span>Nome</span>
+        <input class="field" id="f-name" maxlength="${NAME_UNITS - 1}" value="${esc(readStr(O.name, NAME_UNITS))}">
+        <small>Até ${NAME_UNITS - 1} caracteres. Também atualiza o cartão de guilda e o “dono” dos Felynes.</small></label>
+      <div class="fld"><span>Sexo</span>
+        <div class="seg" role="group" aria-label="Sexo">
+          <button type="button" data-sex="0" aria-pressed="${sex === 0}">Masculino</button>
+          <button type="button" data-sex="1" aria-pressed="${sex === 1}">Feminino</button>
+        </div><small>Muda o modelo do personagem. Rosto e cabelo continuam iguais.</small></div>
+      <label class="fld"><span>Dinheiro (z)</span>
+        <span class="inline"><input class="field mono" id="f-money" type="number" min="0" max="${LIMITS.money}" value="${u32(O.money)}">
+        <button class="btn" type="button" data-max="money">Máx</button></span>
+        <small>Máximo ${LIMITS.money.toLocaleString('pt-BR')}z.</small></label>
+      <label class="fld"><span>Pontos Yukumo</span>
+        <span class="inline"><input class="field mono" id="f-yukumo" type="number" min="0" max="${LIMITS.yukumo}" value="${u32(O.yukumo)}">
+        <button class="btn" type="button" data-max="yukumo">Máx</button></span>
+        <small>Usados na fazenda. Máximo ${LIMITS.yukumo.toLocaleString('pt-BR')}.</small></label>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${c.pouch}/24</b><span>itens na bolsa</span></div>
+      <div class="stat"><b>${c.box}/1000</b><span>slots ocupados na caixa</span></div>
+      <div class="stat"><b>${c.equip}/1000</b><span>equipamentos guardados</span></div>
+      <div class="stat"><b>${c.charms}</b><span>amuletos</span></div>
+      <div class="stat"><b>${c.cats}</b><span>Felynes contratados</span></div>
+    </div>
+    <p class="note">HR, aparência e quests do Guild Hall não são editados aqui.</p>
+  </section>`;
+}
+
+const catOptions = () => {
+  const o = (c, k) => `<option value="${k}" ${String(k) === view.cat ? 'selected' : ''}>${esc(c.name)} (${c.ids.length})</option>`;
+  return `<option value="all">Todos os tipos</option><optgroup label="Geral">${CATS.map((c, k) => k < CAT_MON ? o(c, k) : '').join('')}</optgroup>
+    <optgroup label="Materiais de monstro">${CATS.map((c, k) => k >= CAT_MON ? o(c, k) : '').join('')}</optgroup>`;
+};
+function bulkNote() {
+  const L = LISTS.box, have = new Set(); let free = 0;
+  for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id) have.add(id); else free++; }
+  const ids = bulkIds(view.cat), miss = ids.filter(id => !have.has(id)).length;
+  return `${ids.length} itens neste tipo, ${miss} ainda não estão na caixa. Slots vazios: ${free}.` +
+    (+view.cat === CAT_QUEST ? ' Cuidado: estes itens só existem durante a quest e não aparecem na caixa em jogo normal.' : '');
+}
+function itemView(list) {
+  const L = LISTS[list], q = view.q.toLowerCase(), all = [];
+  for (let i = 0; i < L.n; i++) {
+    const id = u16(L.off + i * 4), label = id ? (ITEMS.labels[id] || `#${id}`) : '', cat = id ? CAT_OF[id] ?? -1 : CATS.length;
+    if (!id && (!view.empties || view.cat !== 'all')) continue;
+    if (view.cat !== 'all' && cat !== +view.cat) continue;
+    if (q && !label.toLowerCase().includes(q)) continue;
+    all.push({ i, id, cat, label, qty: u16(L.off + i * 4 + 2) });
+  }
+  all.sort((a, b) => a.cat - b.cat || a.id - b.id || a.i - b.i);
+  const n = {}; all.forEach(r => n[r.cat] = (n[r.cat] || 0) + 1);
+  let last = null;
+  const rows = all.map(r => {
+    const head = r.cat === last ? '' : `<tr class="grp"><td colspan="4">${r.cat === CATS.length ? 'Slots vazios' : esc(CATS[r.cat]?.name ?? 'Outros')}<span>${n[r.cat]}</span></td></tr>`;
+    last = r.cat;
+    return head + `<tr data-i="${r.i}" class="${r.id ? '' : 'empty'}"><td class="num">${r.i + 1}</td>
+      <td><input class="it" data-src="items" autocomplete="off" value="${esc(r.label)}" placeholder="vazio" aria-label="Item do slot ${r.i + 1}"></td>
+      <td class="qty"><input class="qt" type="number" min="1" max="99" value="${r.id ? r.qty : ''}" aria-label="Quantidade do slot ${r.i + 1}" ${r.id ? '' : 'disabled'}></td>
+      <td class="num"><button class="x" type="button" aria-label="Esvaziar slot ${r.i + 1}" title="Esvaziar">×</button></td></tr>`;
+  });
+  const box = list === 'box', catName = view.cat === 'all' ? '' : CATS[+view.cat].name;
+  return `<section class="panel" data-list="${list}">
+    <div class="panel-head"><h2>${box ? 'Caixa de itens' : 'Bolsa'}</h2><p>Escolha um tipo para filtrar a lista e as sugestões.</p></div>
+    <label class="fld"><span>Tipo de item</span><select class="field" id="cat">${catOptions()}</select></label>
+    ${box ? `<div class="bulk"><div class="row"><span class="lbl">Aos montes</span>
+      <input class="field mono" id="bulk-qty" type="number" min="1" max="99" value="${view.bulkQty ?? 99}" aria-label="Quantidade de cada">
+      <button class="btn primary" type="button" data-act="bulk">${view.cat === 'all' ? 'Adicionar tudo que existe' : `Adicionar todos: ${esc(catName)}`}</button>
+      ${view.cat === 'all' ? '' : '<button class="btn" type="button" data-act="bulk-del">Remover este tipo</button>'}</div>
+      <span class="note">${bulkNote()}</span></div>` : ''}
+    <div class="addbar"><span class="lbl">Um por vez</span>
+      <input class="field grow" id="add-item" data-src="items" autocomplete="off" placeholder="Nome do item, ex.: Mega Potion" aria-label="Item para adicionar">
+      <input class="field mono" id="add-qty" type="number" min="1" max="99" value="${box ? 99 : 10}" aria-label="Quantidade">
+      <button class="btn primary" type="button" data-act="add">Adicionar no 1º slot vazio</button></div>
+    <div class="toolbar">
+      <input class="field grow" id="q" type="search" placeholder="Filtrar por nome" value="${esc(view.q)}" aria-label="Filtrar">
+      <label class="check"><input type="checkbox" id="empties" ${view.empties ? 'checked' : ''}> Mostrar slots vazios</label>
+      <button class="btn" type="button" data-act="max">${view.cat === 'all' ? 'Tudo ×99' : 'Este tipo ×99'}</button>
+      <button class="btn" type="button" data-act="sort">Organizar slots por tipo</button>
+    </div>
+    <div class="tw">${rows.length ? `<table><thead><tr><th>Slot</th><th>Item</th><th>Qtd</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+      : `<div class="empty-msg">${q ? 'Nenhum item com esse nome.' : 'Nada deste tipo aqui ainda.'}</div>`}</div>
+  </section>`;
+}
+
+function gemsText(e) {
+  const g = [6, 8, 10].map(o => e[o] | (e[o + 1] << 8)).filter(Boolean).map(id => DB.items[id] || `#${id}`);
+  return g.length ? g.join(', ') : '';
+}
+function equipView() {
+  const q = view.q.toLowerCase(), rows = [];
+  for (let i = 0; i < 1000; i++) {
+    const e = entry(i), used = e[0] || e[1];
+    if (!used && !view.empties) continue;
+    if (used && e[1] === TALISMAN) {
+      if (view.type !== 'all' && view.type !== 'charm') continue;
+      const t = charmText(decodeCharm(e));
+      if (q && !t.toLowerCase().includes(q)) continue;
+      rows.push(`<tr data-i="${i}"><td class="num">${i + 1}</td><td>Amuleto</td><td>${esc(t)}</td><td class="gems">edite na aba Amuletos</td>
+        <td class="num"><button class="x" type="button" aria-label="Esvaziar slot ${i + 1}" title="Esvaziar">×</button></td></tr>`);
+      continue;
+    }
+    const code = e[1], id = e[2] | (e[3] << 8), set = EQ[code];
+    if (used && view.type !== 'all' && String(code) !== view.type) continue;
+    if (!used && view.type !== 'all') continue;
+    const label = used ? (set?.labels[id] || `#${id}`) : '';
+    if (q && !label.toLowerCase().includes(q)) continue;
+    rows.push(`<tr data-i="${i}" class="${used ? '' : 'empty'}"><td class="num">${i + 1}</td>
+      <td><select class="ty" aria-label="Tipo do slot ${i + 1}">${used ? '' : '<option value="" selected>—</option>'}${typeOptions(used ? code : -1)}</select></td>
+      <td><input class="eq" ${used && set ? `data-src="${code}" autocomplete="off"` : 'disabled'} value="${esc(label)}" placeholder="${used ? '' : 'escolha o tipo primeiro'}" aria-label="Equipamento do slot ${i + 1}"></td>
+      <td class="gems">${esc(gemsText(e))}</td>
+      <td class="num"><button class="x" type="button" aria-label="Esvaziar slot ${i + 1}" title="Esvaziar">×</button></td></tr>`);
+  }
+  const filters = `<option value="all">Todos os tipos</option>${TYPES.map(([c, n]) => `<option value="${c}" ${view.type === String(c) ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="charm" ${view.type === 'charm' ? 'selected' : ''}>Amuletos</option>`;
+  return `<section class="panel" data-list="equip">
+    <div class="panel-head"><h2>Caixa de equipamentos</h2><p>Equipamento novo entra sem joias e sem melhorias, como recém-fabricado.</p></div>
+    <div class="addbar"><span class="lbl">Adicionar</span>
+      <select class="field" id="add-type" aria-label="Tipo">${typeOptions(+(view.addType ?? 5))}</select>
+      <input class="field grow" id="add-eq" data-src="${view.addType ?? 5}" autocomplete="off" placeholder="Nome do equipamento" aria-label="Equipamento para adicionar">
+      <button class="btn primary" type="button" data-act="add">Adicionar no 1º slot vazio</button>
+      <button class="btn" type="button" data-act="bulk">Adicionar todos deste tipo</button></div>
+    <div class="toolbar">
+      <input class="field grow" id="q" type="search" placeholder="Filtrar por nome" value="${esc(view.q)}" aria-label="Filtrar">
+      ${view.type === 'all' ? '' : '<button class="btn" type="button" data-act="bulk-del">Remover este tipo</button>'}
+      <select class="field" id="type-filter" aria-label="Filtrar por tipo">${filters}</select>
+      <label class="check"><input type="checkbox" id="empties" ${view.empties ? 'checked' : ''}> Mostrar slots vazios</label>
+    </div>
+    <div class="tw">${rows.length ? `<table><thead><tr><th>Slot</th><th>Tipo</th><th>Equipamento</th><th>Joias</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+      : `<div class="empty-msg">Nenhum equipamento com esse filtro.</div>`}</div>
+  </section>`;
+}
+
+function charmView() {
+  const rows = [];
+  for (let i = 0; i < 1000; i++) {
+    const e = entry(i); if (e[1] !== TALISMAN || !e[0]) continue;
+    const c = decodeCharm(e);
+    const rar = Array.from({ length: Math.max(10, c.rarity) }, (_, k) => `<option value="${k + 1}" ${k + 1 === c.rarity ? 'selected' : ''}>${k + 1}</option>`).join('');
+    rows.push(`<tr data-i="${i}"><td class="num">${i + 1}</td>
+      <td><span class="rar" style="--rc:var(--r${Math.min(c.rarity, 10)})"><i></i><select class="rsel" data-f="rarity" aria-label="Raridade">${rar}</select></span></td>
+      <td><select class="sk" data-f="s1" aria-label="Skill 1">${skillOptions(c.s1, false)}</select></td>
+      <td class="qty"><input type="number" data-f="p1" min="1" max="${CHARM_MAX}" value="${c.p1}" aria-label="Pontos da skill 1"></td>
+      <td><select class="sk" data-f="s2" aria-label="Skill 2">${skillOptions(c.s2, true)}</select></td>
+      <td class="qty"><input type="number" data-f="p2" min="-${CHARM_MAX}" max="${CHARM_MAX}" value="${c.s2 ? c.p2 : ''}" ${c.s2 ? '' : 'disabled'} aria-label="Pontos da skill 2"></td>
+      <td><select data-f="slots" aria-label="Slots">${[0, 1, 2, 3].map(n => `<option ${n === c.slots ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+      <td class="num"><button class="x" type="button" aria-label="Apagar amuleto do slot ${i + 1}" title="Apagar">×</button></td></tr>`);
+  }
+  return `<section class="panel" data-list="charms">
+    <div class="panel-head"><h2>Amuletos</h2><p>Ficam na caixa de equipamentos. Skill 1 vai de +1 a +${CHARM_MAX}; skill 2 de −${CHARM_MAX} a +${CHARM_MAX}.</p></div>
+    <div class="toolbar"><button class="btn primary" type="button" data-act="add">Novo amuleto</button>
+      <span class="note">Cria um amuleto de raridade 1 no primeiro slot vazio; depois é só ajustar.</span></div>
+    <div class="tw">${rows.length ? `<table><thead><tr><th>Slot</th><th>Raridade</th><th>Skill 1</th><th>Pts</th><th>Skill 2</th><th>Pts</th><th>Slots</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+      : `<div class="empty-msg">Nenhum amuleto neste personagem.</div>`}</div>
+  </section>`;
+}
+
+function questView() {
+  const open = starsOpen(), me = S.base / SLOT, opt = n => `<option value="${n}" ${n === view.qN ? 'selected' : ''}>${n === 6 ? '★1 a ★6: vila inteira' : `${n === 1 ? '★1' : `★1 a ★${n}`}: abre a ★${n + 1}`}</option>`;
+  const stars = Object.entries(QUESTS).map(([st, l]) => {
+    const ids = l.map((_, i) => st * 100 + i + 1), done = ids.filter(qDone).length;
+    return `<details class="star" data-st="${st}" ${view.openStar === st ? 'open' : ''}><summary>★${st} <span class="mono">${done}/${ids.length}</span><span class="meter"><i style="width:${done / ids.length * 100}%"></i></span></summary>
+      <div class="qs">${ids.map((q, i) => `<label><input type="checkbox" data-q="${q}" ${qDone(q) ? 'checked' : ''}><span>${esc(l[i][0])}${Q_KEYS.has(q) ? '<span class="tag">obrigatória</span>' : ''}${Q_URGS.has(q) ? '<span class="tag urg">urgente</span>' : ''}</span><small>${esc(l[i][1])}</small></label>`).join('')}</div></details>`;
+  }).join('');
+  const src = [0, 1, 2].filter(k => k !== me && slotName(k) && farmAt(k).some(Boolean));
+  return `<section class="panel" data-list="quests">
+    <div class="panel-head"><h2>Quests da vila</h2><p class="stars-open" aria-label="${open} de 6 estrelas abertas">${'★'.repeat(open)}<i>${'★'.repeat(6 - open)}</i></p></div>
+    <p class="note">O jogo abre a próxima estrela quando a quest urgente é concluída. As do Guild Hall (online) não mudam.</p>
+    <div class="bulk"><div class="row"><span class="lbl">Concluir</span>
+      <select class="field" id="q-n" aria-label="Até qual estrela">${[1, 2, 3, 4, 5, 6].map(opt).join('')}</select>
+      <select class="field" id="q-all" aria-label="Quais quests"><option value="0">Só o necessário</option><option value="1" ${view.qAll ? 'selected' : ''}>Todas</option></select>
+      <button class="btn primary" type="button" data-act="q-go">Concluir quests</button></div>
+      <span class="note">“Só o necessário” marca as obrigatórias e as urgentes. Você não ganha as recompensas das quests puladas.</span></div>
+    ${stars}
+    <div class="bulk"><div class="row"><span class="lbl">Fazenda (experimental)</span>
+      ${src.length ? `<select class="field" id="farm-src" aria-label="Copiar de">${src.map(k => `<option value="${k}">${esc(slotName(k))}</option>`).join('')}</select>
+      <button class="btn" type="button" data-act="farm">Copiar os níveis da fazenda</button>` : '<span class="note">Nenhum outro personagem deste save tem a fazenda evoluída.</span>'}</div>
+      <span class="note">Copia os níveis de outro personagem do mesmo save. O jeito normal é usar Pontos Yukumo na aba Caçador e comprar as melhorias no jogo.</span></div>
+  </section>`;
+}
+
+function catView() {
+  const cards = [];
+  for (let k = 0; k < CAT_COUNT; k++) {
+    const b = catBase(k), name = readStr(b, NAME_UNITS);
+    if (!name) continue;
+    cards.push(`<article class="cat" data-k="${k}"><h3>${esc(name)}</h3>
+      <label class="fld"><span>Nome</span><input class="field" data-f="name" maxlength="12" value="${esc(name)}"></label>
+      <label class="fld"><span>Frase</span><input class="field" data-f="comment" maxlength="14" value="${esc(readStr(b + 0x1a, 15))}"></label>
+      <div class="two">
+        <label class="fld"><span>Nível</span><input class="field mono" data-f="level" type="number" min="1" max="${LIMITS.catLevel}" value="${u8(b - 5)}"></label>
+        <label class="fld"><span>Lealdade</span><input class="field mono" data-f="loyalty" type="number" min="0" max="${LIMITS.catLoyalty}" value="${u8(b - 1)}"></label>
+      </div></article>`);
+  }
+  return `<section class="panel" data-list="cats">
+    <div class="panel-head"><h2>Felynes</h2><p>Nível vai até ${LIMITS.catLevel}; lealdade até ${LIMITS.catLoyalty}.</p></div>
+    ${cards.length ? `<div class="cats">${cards.join('')}</div>` : '<div class="empty-msg">Nenhum Felyne contratado neste personagem.</div>'}
+  </section>`;
+}
+
+/* ---------------- edits ---------------- */
+function firstEmpty(off, n, size) {
+  for (let i = 0; i < n; i++) if (!S.data.subarray(S.base + off + i * size, S.base + off + (i + 1) * size).some(Boolean)) return i;
+  return -1;
+}
+function rerender(keepFocus) {
+  const tw = $('.tw'), top = tw?.scrollTop;
+  render();
+  if (tw && $('.tw')) $('.tw').scrollTop = top;
+  if (view.flash != null) {
+    const row = document.querySelector(`.tw tr[data-i="${view.flash}"]`); view.flash = null;
+    if (row) { row.classList.add('flash'); row.scrollIntoView({ block: 'nearest' }); }
+  }
+  if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus(); el.setSelectionRange?.(el.value.length, el.value.length); } }
+}
+
+const panel = $('#panel');
+panel.addEventListener('focusin', e => { if (e.target.dataset.src) openSugg(e.target); });
+panel.addEventListener('focusout', e => { if (e.target === sInput) closeSugg(); });
+panel.addEventListener('keydown', e => {
+  const t = e.target; if (!t.dataset.src) return;
+  const open = sInput === t && !sugg.hidden;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!open) return openSugg(t);
+    sAt = clamp(sAt + (e.key === 'ArrowDown' ? 1 : -1), 0, Math.max(0, sItems.length - 1)); markSugg();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (open && t.value.trim() && sItems.length) pickSugg(sAt);
+    else if (t.id.startsWith('add-')) addAction(t.closest('[data-list]').dataset.list);
+  } else if (e.key === 'Escape') closeSugg();
+});
+panel.addEventListener('click', e => { if (e.target.dataset?.src && sugg.hidden) openSugg(e.target); });
+panel.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.src) { t.classList.remove('bad'); openSugg(t); }
+  if (t.id === 'q') { view.q = t.value; rerender('q'); }
+});
+panel.addEventListener('change', e => {
+  const t = e.target, list = t.closest('[data-list]')?.dataset.list, row = t.closest('tr'), i = row ? +row.dataset.i : -1;
+  if (t.id === 'cat') { view.cat = t.value; return rerender(); }
+  if (t.id === 'bulk-qty') { view.bulkQty = t.value = clamp(Math.round(+t.value || 99), 1, 99); return; }
+  if (t.id === 'q-n') { view.qN = +t.value; return; }
+  if (t.id === 'q-all') { view.qAll = t.value === '1'; return; }
+  if (t.dataset.q) { view.openStar = t.closest('.star').dataset.st; qSet(+t.dataset.q, t.checked); return rerender(); }
+  if (t.id === 'empties') { view.empties = t.checked; return rerender(); }
+  if (t.id === 'type-filter') { view.type = t.value; return rerender(); }
+  if (t.id === 'add-type') { view.addType = t.value; $('#add-eq').dataset.src = t.value; $('#add-eq').value = ''; return; }
+  if (S.tab === 'hunter') return hunterChange(t);
+  if (list === 'cats') return t.closest('.cat') && catChange(+t.closest('.cat').dataset.k, t);
+  if (i < 0) return; // toolbar and add-bar fields are read on click
+  if (list === 'pouch' || list === 'box') return itemChange(list, i, t);
+  if (list === 'equip') return equipChange(i, t);
+  if (list === 'charms') return charmChange(i, t);
+});
+panel.addEventListener('toggle', e => { if (e.target.matches('.star')) { if (e.target.open) view.openStar = e.target.dataset.st; else if (view.openStar === e.target.dataset.st) view.openStar = null; } }, true);
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const list = b.closest('[data-list]')?.dataset.list, row = b.closest('tr');
+  if (b.dataset.sex) { w8(O.sex, +b.dataset.sex); return rerender(); }
+  if (b.dataset.max) { w32(O[b.dataset.max], LIMITS[b.dataset.max]); return rerender(); }
+  if (b.classList.contains('x') && row) {
+    const i = +row.dataset.i;
+    if (list === 'pouch' || list === 'box') { w32(LISTS[list].off + i * 4, 0); }
+    else { entry(i).fill(0); dirty(); }
+    return rerender();
+  }
+  if (b.dataset.act === 'add') return addAction(list);
+  if (b.dataset.act === 'bulk') return list === 'equip' ? bulkEquip() : bulkItems();
+  if (b.dataset.act === 'bulk-del') return bulkRemove(list);
+  if (b.dataset.act === 'q-go') {
+    const ids = qUpTo(view.qN, view.qAll).filter(q => !qDone(q));
+    if (!ids.length) return toast('Essas quests já estavam concluídas.');
+    snap('quests'); ids.forEach(q => qSet(q, true)); rerender();
+    return toast(`${ids.length} quests concluídas. Estrelas abertas: ${starsOpen()} de 6.`);
+  }
+  if (b.dataset.act === 'farm') {
+    const k = +$('#farm-src').value, name = slotName(k); snap('fazenda');
+    S.data.set(farmAt(k).slice(), S.base + FARM); S.data.set(S.data.slice(k * SLOT + FARM_SEEN, k * SLOT + FARM_SEEN + 2), S.base + FARM_SEEN);
+    dirty(); rerender(); return toast(`Níveis da fazenda copiados de ${name}.`);
+  }
+  if (b.dataset.act === 'max') {
+    const L = LISTS[list]; snap('×99');
+    for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id && (view.cat === 'all' || CAT_OF[id] === +view.cat)) w16(L.off + i * 4 + 2, 99); }
+    rerender(); return toast(view.cat === 'all' ? 'Todos os itens com 99.' : `${CATS[+view.cat].name}: todos com 99.`);
+  }
+  if (b.dataset.act === 'sort') {
+    const L = LISTS[list], items = []; snap('organizar');
+    for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id) items.push([id, u16(L.off + i * 4 + 2)]); }
+    items.sort((a, b) => (CAT_OF[a[0]] ?? 99) - (CAT_OF[b[0]] ?? 99) || a[0] - b[0]);
+    for (let i = 0; i < L.n; i++) { const [id, q] = items[i] || [0, 0]; w16(L.off + i * 4, id); w16(L.off + i * 4 + 2, q); }
+    rerender(); return toast('Slots organizados por tipo.');
+  }
+});
+
+function bulkItems() {
+  const L = LISTS.box, qty = clamp(Math.round(+$('#bulk-qty').value || 99), 1, 99), at = new Map(), free = [];
+  for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (!id) free.push(i); else if (!at.has(id)) at.set(id, i); }
+  let added = 0, topped = 0, left = 0; snap('adição em massa'); view.bulkQty = qty;
+  for (const id of bulkIds(view.cat)) {
+    if (at.has(id)) { const o = L.off + at.get(id) * 4 + 2; if (u16(o) < qty) { w16(o, qty); topped++; } continue; }
+    if (!free.length) { left++; continue; }
+    const o = L.off + free.shift() * 4; w16(o, id); w16(o + 2, qty); added++;
+  }
+  if (!added && !topped) S.undo = null;
+  view.q = ''; rerender();
+  toast(`${added} adicionados, ${topped} completados até ${qty}.` + (left ? ` ${left} ficaram de fora: a caixa encheu.` : ''));
+}
+function bulkEquip() {
+  const code = +$('#add-type').value, set = EQ[code], have = new Set(), free = []; let added = 0, left = 0;
+  for (let i = 0; i < 1000; i++) { const e = entry(i); if (!e.some(Boolean)) free.push(i); else if (e[1] === code) have.add(e[2] | (e[3] << 8)); }
+  snap('equipamentos');
+  set.labels.forEach((l, id) => {
+    if (!l || have.has(id)) return;
+    if (!free.length) return left++;
+    entry(free.shift()).set([1, code, id & 255, id >> 8, 0, 0, 0, 0, 0, 0, 0, 0]); added++;
+  });
+  if (added) dirty(); else S.undo = null;
+  view.addType = String(code); view.type = String(code); view.q = ''; rerender();
+  toast(`${TYPE_NAME.get(code)}: ${added} adicionados.` + (left ? ` ${left} ficaram de fora: a caixa encheu.` : ''));
+}
+function bulkRemove(list) {
+  let n = 0; snap('remoção');
+  if (list === 'equip') for (let i = 0; i < 1000; i++) { const e = entry(i); if (e.some(Boolean) && (view.type === 'charm' ? e[1] === TALISMAN : e[1] === +view.type)) { e.fill(0); n++; } }
+  else { const L = LISTS[list]; for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id && CAT_OF[id] === +view.cat) { w32(L.off + i * 4, 0); n++; } } }
+  if (n) dirty(); else S.undo = null;
+  rerender(); toast(`${n} removidos. Use “Desfazer” no topo se foi sem querer.`);
+}
+function hunterChange(t) {
+  if (t.id === 'f-name') {
+    const name = t.value.trim().slice(0, NAME_UNITS - 1);
+    if (!name) { t.classList.add('bad'); return toast('O nome não pode ficar vazio.'); }
+    t.classList.remove('bad');
+    const old = readStr(O.name, NAME_UNITS);
+    if (name === old) return;
+    writeStr(O.name, NAME_UNITS, name);
+    if (readStr(O.card, NAME_UNITS) === old) writeStr(O.card, NAME_UNITS, name);
+    for (let k = 0; k < CAT_COUNT; k++) if (u16(catBase(k)) && readStr(catBase(k) + 0x38, NAME_UNITS) === old) writeStr(catBase(k) + 0x38, NAME_UNITS, name);
+    fillSlots(); return toast(`Nome trocado para ${name}.`);
+  }
+  if (t.id === 'f-money' || t.id === 'f-yukumo') {
+    const key = t.id === 'f-money' ? 'money' : 'yukumo', v = clamp(Math.floor(+t.value || 0), 0, LIMITS[key]);
+    t.value = v; w32(O[key], v);
+  }
+}
+function itemChange(list, i, t) {
+  const L = LISTS[list], o = L.off + i * 4;
+  if (t.classList.contains('it')) {
+    const id = lookup(ITEMS, t.value);
+    if (id < 0) { t.classList.add('bad'); return toast('Item não encontrado. Escolha um nome da lista.'); }
+    t.classList.remove('bad');
+    if (!id) {
+      w32(o, 0); const row = t.closest('tr'), qt = row.querySelector('.qt'); qt.value = ''; qt.disabled = true;
+      row.classList.add('empty'); renderCounts(); return;
+    }
+    w16(o, id); if (!u16(o + 2)) w16(o + 2, 1);
+    t.value = ITEMS.labels[id];
+    const qt = t.closest('tr').querySelector('.qt'); qt.disabled = false; qt.value = u16(o + 2);
+    t.closest('tr').classList.remove('empty'); renderCounts();
+  } else if (t.classList.contains('qt')) {
+    if (!u16(o)) return;
+    const v = clamp(Math.floor(+t.value || 1), 1, 99); t.value = v; w16(o + 2, v);
+  }
+}
+function equipChange(i, t) {
+  const e = entry(i);
+  if (t.classList.contains('ty')) {
+    const code = +t.value; e.set([1, code, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]); dirty();
+    rerender(); toast(`Slot ${i + 1}: ${TYPE_NAME.get(code)}. Agora escolha o equipamento.`);
+  } else if (t.classList.contains('eq')) {
+    const id = lookup(EQ[e[1]], t.value);
+    if (id <= 0) { t.classList.add('bad'); return toast('Equipamento não encontrado nesse tipo.'); }
+    t.classList.remove('bad');
+    if (id !== (e[2] | (e[3] << 8))) { e.set([1, e[1], id & 255, id >> 8, 0, 0, 0, 0, 0, 0, 0, 0]); dirty(); }
+    t.value = EQ[e[1]].labels[id]; t.closest('tr').querySelector('.gems').textContent = gemsText(e);
+  }
+}
+function charmChange(i, t) {
+  const e = entry(i), c = decodeCharm(e), f = t.dataset.f, row = t.closest('tr'), p2 = row.querySelector('[data-f=p2]');
+  if (f === 'p1') c.p1 = clamp(Math.round(+t.value || 1), 1, CHARM_MAX);
+  else if (f === 'p2') c.p2 = clamp(Math.round(+t.value || 1), -CHARM_MAX, CHARM_MAX);
+  else c[f] = +t.value;
+  if (f === 's2') { if (c.s2 && !c.p2) c.p2 = 1; if (!c.s2) c.p2 = 0; p2.disabled = !c.s2; }
+  e.set(encodeCharm(c)); dirty();
+  row.querySelector('[data-f=p1]').value = c.p1; p2.value = c.s2 ? c.p2 : '';
+  row.querySelector('.rar').style.setProperty('--rc', `var(--r${Math.min(c.rarity, 10)})`);
+}
+function catChange(k, t) {
+  const b = catBase(k), f = t.dataset.f;
+  if (f === 'name') { const v = t.value.trim().slice(0, 12); if (!v) { t.classList.add('bad'); return toast('O nome do Felyne não pode ficar vazio.'); } writeStr(b, NAME_UNITS, v); t.closest('.cat').querySelector('h3').textContent = v; }
+  else if (f === 'comment') writeStr(b + 0x1a, 15, t.value.slice(0, 14));
+  else if (f === 'level') { const v = clamp(Math.round(+t.value || 1), 1, LIMITS.catLevel); t.value = v; w8(b - 5, v); }
+  else if (f === 'loyalty') { const v = clamp(Math.round(+t.value || 0), 0, LIMITS.catLoyalty); t.value = v; w8(b - 1, v); }
+  t.classList.remove('bad');
+}
+function addAction(list) {
+  if (list === 'pouch' || list === 'box') {
+    const L = LISTS[list], inp = $('#add-item'), id = lookup(ITEMS, inp.value);
+    if (id <= 0) { inp.classList.add('bad'); inp.focus(); openSugg(inp); return toast(inp.value.trim() ? 'Mais de um item combina (ou nenhum). Escolha um na lista.' : 'Escolha um item da lista primeiro.'); }
+    inp.classList.remove('bad');
+    const i = firstEmpty(L.off, L.n, 4); if (i < 0) return toast('Não há slot vazio.');
+    w16(L.off + i * 4, id); w16(L.off + i * 4 + 2, clamp(Math.round(+$('#add-qty').value || 1), 1, 99));
+    view.q = ''; view.flash = i; rerender(); return toast(`${ITEMS.labels[id]} adicionado no slot ${i + 1}.`);
+  }
+  const i = firstEmpty(O.equip, 1000, 12); if (i < 0) return toast('A caixa de equipamentos está cheia.');
+  if (list === 'charms') {
+    entry(i).set(encodeCharm({ rarity: 1, p1: 4, s1: DB.skills.indexOf('Attack'), s2: 0, p2: 0, slots: 1 })); dirty();
+    view.flash = i; rerender(); return toast(`Amuleto criado no slot ${i + 1}.`);
+  }
+  const code = +$('#add-type').value, inp = $('#add-eq'), id = lookup(EQ[code], inp.value);
+  if (id <= 0) { inp.classList.add('bad'); inp.focus(); openSugg(inp); return toast(inp.value.trim() ? 'Mais de um equipamento combina (ou nenhum). Escolha um na lista.' : 'Escolha um equipamento da lista primeiro.'); }
+  inp.classList.remove('bad');
+  entry(i).set([1, code, id & 255, id >> 8, 0, 0, 0, 0, 0, 0, 0, 0]); dirty();
+  view.addType = String(code); view.q = ''; view.type = 'all'; view.flash = i; rerender(); toast(`${EQ[code].labels[id]} adicionado no slot ${i + 1}.`);
+}
+
+/* ---------------- top bar ---------------- */
+$('#tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  S.tab = t.dataset.tab; view.q = ''; view.type = 'all'; view.cat = 'all';
+  try { localStorage.setItem('mhp3-tab', S.tab); } catch {}
+  render();
+});
+$('#undoBtn').addEventListener('click', () => {
+  if (!S.undo) return;
+  const l = S.undo.label; S.data = S.undo.data; S.undo = null; fillSlots(); dirty(); render(); toast(`Desfeito: ${l}.`);
+});
+$('#slotSel').addEventListener('change', e => { S.base = +e.target.value * SLOT; view.q = ''; render(); });
+$('#revertBtn').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Clique de novo para desfazer'; setTimeout(() => { b.classList.remove('armed'); b.textContent = 'Desfazer tudo'; }, 3500); return; }
+  b.classList.remove('armed'); b.textContent = 'Desfazer tudo';
+  S.data = S.orig.slice(); S.undo = null; fillSlots(); setClean(); render(); toast('Todas as alterações foram desfeitas.');
+});
+$('#closeBtn').addEventListener('click', () => {
+  if (S?.dirty && !confirmClose) { confirmClose = true; toast('Você tem alterações não baixadas. Clique de novo em “Abrir outro” para descartar.'); setTimeout(() => confirmClose = false, 4000); return; }
+  confirmClose = false; $('#app').hidden = true; $('#barActions').hidden = true; $('#landing').hidden = false; $('#dirInput').value = ''; $('#fileInput').value = '';
+});
+let confirmClose = false;
+
+const downloadsReady = window.claude?.use ? window.claude.use('downloads') : Promise.resolve(null);
+$('#exportBtn').addEventListener('click', async e => {
+  const b = e.currentTarget; b.disabled = true; b.textContent = 'Gerando…';
+  try {
+    const bin = await pspEncrypt(await gameEncrypt(S.data));
+    const sfo = await sfoUpdate(S.sfo, bin);
+    // prove the result opens before handing it over
+    if (!same(await gameDecrypt(await pspDecrypt(bin)), S.data)) throw new Error('A verificação do arquivo gerado falhou.');
+    if (!same(await fileHash(bin), sfo.subarray(sfoEntry(sfo), sfoEntry(sfo) + 16))) throw new Error('A assinatura do PARAM.SFO gerado não confere.');
+    const files = [{ name: 'ULJM05800/MHP3RD.BIN', data: bin }, { name: 'ULJM05800/PARAM.SFO', data: sfo },
+      ...S.others.map(f => ({ name: `ULJM05800/${f.name}`, data: f.data }))];
+    const blob = new Blob([zipStore(files)], { type: 'application/zip' });
+    const dl = await downloadsReady;
+    if (dl) {
+      try { await dl.save({ filename: 'ULJM05800.zip', data: blob }); }
+      catch (err) {
+        if (err?.code === 'declined') return toast('Download cancelado.');
+        if (err?.code === 'rate_limited') return toast('Já tem um download esperando confirmação.');
+        throw new Error('O download não está disponível nesta janela.');
+      }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ULJM05800.zip'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
+    $('#doneBox').hidden = false; setClean(); toast('Save gerado e verificado.');
+  } catch (err) { toast(err.message || String(err)); }
+  finally { b.disabled = false; b.textContent = 'Baixar save (.zip)'; }
+});
+
+/* ---------------- landing inputs ---------------- */
+$('#pickDir').addEventListener('click', () => $('#dirInput').click());
+$('#pickFiles').addEventListener('click', () => $('#fileInput').click());
+$('#dirInput').addEventListener('change', e => e.target.files.length && openSave(fromInput(e.target)));
+$('#fileInput').addEventListener('change', e => e.target.files.length && openSave(fromInput(e.target)));
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+drop.addEventListener('drop', async e => {
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items].map(it => it.webkitGetAsEntry?.()).filter(Boolean);
+  const list = entries.length ? (await Promise.all(entries.map(en => fromEntry(en)))).flat()
+    : [...e.dataTransfer.files].map(f => ({ path: f.name, file: f }));
+  openSave(list);
+});
+if (!window.crypto?.subtle) { const err = $('#loadErr'); err.textContent = 'Este navegador bloqueou a criptografia que o editor usa. Abra em Chrome, Edge ou Firefox atualizados.'; err.hidden = false; }
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+</script>
+</body>
+</html>
