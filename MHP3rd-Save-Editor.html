@@ -245,7 +245,7 @@ tr.flash td { background: var(--accent-soft); }
       <div class="eyebrow">O que dá pra editar</div>
       <ul>
         <li>Nome e sexo do caçador</li><li>Dinheiro (z) e Pontos Yukumo</li><li>Bolsa (24 slots)</li>
-        <li>Caixa de itens por tipo, com adição em massa</li><li>Quests da vila</li><li>Caixa de equipamentos (1000 slots)</li>
+        <li>Caixa de itens por tipo, com adição em massa</li><li>Quests da vila</li><li>Quests do Guild Hall e HR</li><li>Caixa de equipamentos (1000 slots)</li>
         <li>Amuletos: skills, pontos, slots e raridade</li><li>Felynes: nome, frase, nível e lealdade</li>
       </ul>
     </div>
@@ -267,6 +267,7 @@ tr.flash td { background: var(--accent-soft); }
       <button class="tab" role="tab" data-tab="equip" type="button">Equipamentos <span class="n" id="n-equip"></span></button>
       <button class="tab" role="tab" data-tab="charms" type="button">Amuletos <span class="n" id="n-charms"></span></button>
       <button class="tab" role="tab" data-tab="quests" type="button">Quests da vila <span class="n" id="n-quests"></span></button>
+      <button class="tab" role="tab" data-tab="hall" type="button">Guild Hall <span class="n" id="n-hall"></span></button>
       <button class="tab" role="tab" data-tab="cats" type="button">Felynes <span class="n" id="n-cats"></span></button>
     </nav>
     <div id="panel"></div>
@@ -506,10 +507,28 @@ const Q_KEY = { 1: [103, 104, 105], 2: [205, 211, 216, 217], 3: [305, 309, 313, 
 const Q_URG = { 1: 204, 2: 303, 3: 402, 4: 501, 5: 601, 6: 615 }; // clearing Q_URG[n] opens star n+1
 const Q_KEYS = new Set(Object.values(Q_KEY).flat()), Q_URGS = new Set(Object.values(Q_URG));
 const Q_ALL = Object.entries(QUESTS).flatMap(([st, l]) => l.map((_, i) => st * 100 + i + 1));
-const qOff = q => [0x5018 + ((q / 100 | 0) - 1) * 8 + ((q % 100 - 1) >> 3), 1 << ((q % 100 - 1) & 7)];
+const qOff = q => { const hall = q > 10000, st = (q / 100 | 0) % 100, n = q % 100 - 1; return [(hall ? 0x5048 : 0x5018) + (st - 1) * 8 + (n >> 3), 1 << (n & 7)]; };
 const qDone = q => { const [o, b] = qOff(q); return !!(u8(o) & b); };
 const qSet = (q, on) => { const [o, b] = qOff(q); w8(o, on ? u8(o) | b : u8(o) & ~b); };
 const starsOpen = () => { for (let n = 5; n >= 1; n--) if (qDone(Q_URG[n])) return n + 1; return 1; };
+// Guild Hall: the stars you see depend on HR, a byte the game raises only on the result screen
+// of these urgent quests (result.ovl). Marking quests without raising it would leave stars locked.
+const HALL = {"1":[["Arzuros Erosion","Hunt the Arzuros"],["Hard, Rush, Charge Bullfango!","Hunt the Bulldrome"],["Field Trip","Hunt the Great Jaggi"],["Help in Gathering Honey","Deliver 7 Royal Honey"],["Jaggi of the Sandy Plains","Slay 10 Jaggi"],["Ancients? Crystal Bones!","Deliver 5 Crystal Bones"],["Toxic Troublemaker","Hunt the Great Wroggi"],["Poison Wroggi","Slay 10 Wroggi"],["Unique Mushroom Feast","Deliver 20 Unique Mushrooms"]],"2":[["Violent Carnival","Slay 10 Bullfango"],["Jaggia Extermination!","Slay 3 Jaggia"],["Sand Brute Barroth!","Hunt the Barroth"],["The Desert Gourmand","Hunt the Nibelsnarf"],["Trickster Chase!","Hunt the Qurupeco"],["Rockslide","Hunt the Rangurotora"],["Sandy Plains Delicacy Swim!?","Deliver 5 Monster Guts"],["Current Events","Hunt the Royal Ludroth"],["Pirates of the Island","Slay 10 Ludroth"],["The Creeping Venom","Hunt the Gigginox"],["The Snowbound Slider","Hunt the Lagombi"],["Cold Stones","Deliver 8 Bloodstones"]],"3":[["Harvest Tour: Misty Peaks","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Sandy Plains","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Flooded Forest","Survive until Time Over or Deliver the Paw Pass Ticket"],["Field Trip","Hunt the Great Jaggi"],["Jaggi Hunting Operations!","Slay 20 Jaggi"],["Mushroom Juice Dream","Deliver 20 Unique Mushrooms"],["Sand Brute Barroth!","Hunt the Barroth"],["Pain in the Plains","Hunt the Great Jaggi"],["The Rhenoplos Fuss","Slay 8 Rhenoplos"],["Sandy Plains Delicacy Swim!?","Deliver 10 Monster Guts"],["Save our Boat","Hunt the Royal Ludroth"],["Toxic Troublemaker","Hunt the Great Wroggi"],["Big Boar Came to Race Hard!","Hunt the Bulldrome"],["No Love for Ludroth","Slay 10 Ludroth"],["Goldenfish Gift","Deliver 3 Goldenfish"],["Qurupeco Bird Hunting!","Hunt the Qurupeco"],["My Lord's Errand","Hunt the Arzuros"],["Not Easy Being Gray","Slay 8 Jaggi"],["Feast of the Flying Beetle","Slay 50 Bnahabra"]],"4":[["Harvest Tour: Deserted Island","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Tundra","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Volcano","Survive until Time Over or Deliver the Paw Pass Ticket"],["Rathian's Wrath","Hunt the Rathian"],["Hungry Eyes","Hunt the Nargacuga"],["Noisy Neighbor","Hunt the Qurupeco"],["Bullfango Brigade","Slay 20 Bullfango"],["Rockslide","Hunt the Volvidon"],["Sand Table Manners","Hunt the Nibelsnarf"],["Crystal Bone Request!","Deliver 10 Crystal Bones"],["Jumping At Shadows","Hunt the Nargacuga"],["Reel in a Rathian","Hunt the Rathian"],["The Snowbound Slider","Hunt the Lagombi"],["Sleep-Inducing Pallor","Hunt the Great Baggi"],["Poison Wyvern, Gigginox!","Hunt the Gigginox"],["Ice Fanged Beast Barioth!","Hunt the Barioth"],["Advance! Tundra Expedition!","Slay 20 Baggi"],["Cold Stones","Deliver 8 Bloodstones"],["Conference! Poponotan Fair?","Deliver 5 Popo Tongue"],["Walk 'N' Roll","Hunt the Volvidon"],["Strong Poison from the Volcano","Hunt the Great Wroggi"],["The Volcano's Fury!","Hunt the Uragaan"],["Beware of the Beasts!","Slay 15 Uroktor"],["Raise the Drill! Burning Coal!","Deliver 20 Coal"]],"5":[["Hunt Before the Hunt!","Hunt the Zinogre"],["Behind the Scenes of a Moon","Hunt the Rathian and Duramboros"],["Hunt the Wyvern on Desert","Hunt the Diablos"],["Interception Against Tigrex","Hunt the Tigrex"],["Trickster Chase!","Hunt the Qurupeco"],["Assault and Sand Brute!","Hunt the Diablos and Barroth"],["Duramboros Watershed","Hunt the Duramboros"],["Dark Wind Twins","Hunt 2 Nargacuga"],["Warrior's Hunt","Hunt the Zinogre"],["Hunt the King of the Skies!","Hunt the Rathalos"],["Meeting of Heaven and Earth!","Hunt the Rathalos and Rathian"],["Tigrex Frozen Roar","Hunt the Tigrex"],["Gale and Poison","Hunt the Barioth and Gigginox"],["A Beast Lives in a Sea of Fire!","Hunt the Agnaktor"],["Volcano Bursting in Flames!","Hunt the Agnaktor and Uragaan"],["Sand Brutes in the Desert!","Survive until Time Over or Deliver the Paw Pass Ticket"],["Those Living in the Forest","Hunt the Main Monsters"],["The Desert Eating Championship","Hunt the Main Monsters"],["Island Forest","Hunt the Main Monsters"],["The Battle in the Volcano","Hunt the Main Monsters"],["Collection of Giant Beasts","Hunt the Main Monsters"],["The Festival of Fear","Repel Jhen Mohran"]],"6":[["Harvest Tour: Misty Peaks","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Sandy Plains","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Flooded Forest","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Deserted Island","Survive until Time Over or Deliver the Paw Pass Ticket"],["Hunting x2 Arzuros is Hard","Hunt 2 Arzuros"],["Don't Rush a Date","Hunt 2 Bulldrome"],["Jaggi Subduing Operations","Slay 20 Jaggi"],["Bnahabra Cleanup Operation","Slay 50 Bnahabra"],["Fight of Two Punishments!","Hunt 2 Great Jaggi"],["Sand Brute Barroth!","Hunt the Barroth"],["Muddy Twins","Hunt 2 Barroth"],["Big Boar Came to Race Hard!","Hunt the Bulldrome"],["Fanged Beast in the Water","Hunt the Arzuros"],["Purple Mist in the Forest","Hunt 2 Great Wroggi"],["Gather! Purple Water in Forest","Hunt the Purple Ludroth"],["Hunt the Beasts of the Forest","Hunt the Royal Ludroth and Purple Ludroth"],["Poisons Grass and the Water","Slay 20 Wroggi"],["Leader of the Pack!","Hunt the Great Jaggi"],["Water Flow Island Storm!","Hunt the Royal Ludroth"],["Watery Poison","Hunt the Purple Ludroth"],["Slay the Ludroths!","Slay 15 Ludroth"],["Qurupeco Bird Hunting!","Hunt the Qurupeco"],["Concerto Board","Slay 20 Rhenoplos"]],"7":[["Harvest Tour: Tundra","Survive until Time Over or Deliver the Paw Pass Ticket"],["Harvest Tour: Volcano","Survive until Time Over or Deliver the Paw Pass Ticket"],["Narg at Night","Hunt the Nargacuga"],["Rathian's Wrath","Hunt the Rathian"],["Rockslide","Hunt the Volvidon"],["Sand Table Manners","Hunt the Nibelsnarf"],["Sandwiched In Between","Hunt 2 Nibelsnarf"],["Tornado Fangs","Hunt the Sand Barioth"],["Chase The Trickster!","Hunt the Qurupeco"],["In The Dark - A Fast Shadow","Hunt the Green Nargacuga"],["Blooming Flooded Forest","Hunt the Crimson Qurupeco"],["Reel in a Rathian","Hunt the Rathian"],["Hunt The King Of The Sky!","Hunt the Rathalos"],["Green Gale","Hunt the Green Nargacuga"],["Jaggia Mop Up Operation","Slay 25 Jaggia"],["Elegy Of Blue And White","Hunt the Great Baggi and Lagombi"],["The Creeping Venom","Hunt the Gigginox"],["Ripped At The Seems","Hunt the Baleful Gigginox"],["Fatal Poison Research","Hunt the Gigginox and Baleful Gigginox"],["Fanged Wyvern, Barioth!","Hunt the Barioth"],["Snowfield's Snow Damper","Hunt the Jade Barroth"],["Tundra Front - Block Of Ice!","Hunt the Barioth and Jade Barroth"],["Tundra Expedition!","Slay 20 Baggi"],["Red Paralysis, Red Poison","Hunt the Volvidon and Great Wroggi"],["The Volcano's Fury!","Hunt the Uragaan"],["King Of The Sky, Rathalos!","Hunt the Rathalos"],["Amidst A Dark Crater","Hunt the Steel Uragaan"],["Pyroclastic Track","Hunt the Uragaan and Steel Uragaan"],["Watch Your Step!","Slay 15 Uroktor"],["Dogs Of The Hell Tribe","Slay 25 Jaggi"],["Ninja Of The Misty Peaks","Hunt 3 Nargacuga consecutively"],["Continuous Island Warfare","Hunt the Main Monsters"],["Much To Fear","Hunt the Main Monsters"],["Hell Of A Snowball Fight","Hunt the Main Monsters"],["Clobbering Time!","Hunt the Main Monsters"]],"8":[["Pair of Thunderous Roars","Hunt 2 Zinogre"],["Mountain Beast, It Moves!","Hunt the Duramboros"],["Reinforcement Request","Hunt the Nargacuga and Duramboros"],["Golden Lunar Wheel","Hunt the Gold Rathian"],["Silver Fire Wheel","Hunt the Silver Rathalos"],["Late Evening Party","Hunt the Gold Rathian and Silver Rathalos"],["Hunt the Horned Wyvern!","Hunt the Diablos"],["Black Anger in the Night","Hunt the Black Diablos"],["Age of Tyrants","Hunt the Diablos and Black Diablos"],["Desert Front - It Roars!","Hunt the Tigrex and Black Tigrex"],["Dusted Fang, Earthly Horn","Hunt the Sand Barioth and Black Diablos"],["Mountain Twins In The Rain","Hunt the Duramboros"],["Twin Shadows In The Dark","Hunt the Nargacuga and Green Nargacuga"],["Flash Flood","Hunt the Green Nargacuga and Purple Ludroth"],["Heaven & Earth Territory!","Hunt the Rathalos and Rathian"],["King of Phagocytosis","Hunt the Deviljho"],["No Entry Territory","Hunt the Zinogre"],["The Roaring Tundra Roars","Hunt the Tigrex"],["Deviljho Stronghold","Hunt the Deviljho"],["Ice Wedge","Hunt the Glacial Agnaktor"],["A Hunter's Request","Hunt the Baleful Gigginox and Glacial Agnaktor"],["A Living Dragon in The Lava!","Hunt the Agnaktor"],["Blazing Fire Profusion!","Hunt 2 Agnaktor"],["Roar of the Black Tiger","Hunt the Black Tigrex"],["Tropical Volcano","Hunt the Steel Uragaan and Black Tigrex"],["A Storm is Called!","Hunt the Crimson Qurupeco"],["Qurupeco in the Misty Peaks!","Survive until Time Over or Deliver the Paw Pass Ticket"],["In the Tensed Misty Peaks","Hunt the Main Monsters"],["Thrown Into The Tundra","Hunt the Main Monsters"],["Horrible March","Hunt the Main Monsters"],["Continuous Forest Hunt","Hunt the Main Monsters"],["Battle at Volcano","Hunt the Main Monsters"],["Hunter's Battle Cry","Hunt the Main Monsters"],["The Chosen One","Hunt the Main Monsters"],["Surrounded by Enemies","Hunt the Main Monsters"],["Sitting Hellfire","Slay Akantor"],["God of Avalanche","Slay Ukanlos"],["The Brilliant Darkness","Slay Alatreon"],["Rumble in the Great Desert","Slay a Jhen Mohran or repel it"],["The Dancing Storm","Slay Amatsu Magatsuchi"]]};
+const H_KEY = { 3: [10307, 10311, 10316, 10317], 4: [10405, 10409, 10412, 10416, 10422], 5: [10503, 10507, 10510, 10512, 10514],
+  6: [10605, 10609, 10610, 10620, 10622], 7: [10707, 10708, 10710, 10718, 10726, 10727], 8: [10802, 10808, 10815, 10819, 10820, 10824] };
+const H_UP = { 10415: 2, 10509: 3, 10522: 4, 10703: 5, 10801: 6 }; // quest -> HR after clearing it
+const H_KEYS = new Set(Object.values(H_KEY).flat());
+const H_ALL = Object.entries(HALL).flatMap(([st, l]) => l.map((_, i) => 10000 + st * 100 + i + 1));
+const HR_BYTE = 0x50ec, HR_MAX = 6;
+const hr = () => Math.min(u8(HR_BYTE), HR_MAX - 1) + 1;
+const hallOpen = () => Math.min(8, hr() + 2);
+const raiseHR = n => { if (n > hr()) w8(HR_BYTE, n - 1); };
+const hUpTo = (n, all) => {
+  const ups = Object.entries(H_UP).filter(([, v]) => v <= n).map(([q]) => +q);
+  const keys = Object.entries(H_KEY).filter(([st]) => +st <= n + 1).flatMap(([, l]) => l);
+  const rest = all ? H_ALL.filter(q => (q / 100 | 0) % 100 <= n + 2 && !(H_UP[q] > n)) : [];
+  return [...new Set([...keys, ...ups, ...rest])];
+};
 const qUpTo = (n, all) => [...new Set(Q_ALL.filter(q => (q / 100 | 0) <= n && (all || Q_KEYS.has(q)))
   .concat(Array.from({ length: n }, (_, i) => Q_URG[i + 1])))];
 // Yukumo farm: facility levels (7 bytes) and the mask of facility tutorials already seen
@@ -619,13 +638,14 @@ function counts() {
   let charms = 0, cats = 0;
   for (let i = 0; i < 1000; i++) if (entry(i)[1] === TALISMAN && entry(i)[0]) charms++;
   for (let k = 0; k < CAT_COUNT; k++) if (u16(catBase(k))) cats++;
-  return { pouch: used(O.pouch, 24, 4), box: used(O.box, 1000, 4), equip: used(O.equip, 1000, 12), charms, cats, quests: Q_ALL.filter(qDone).length };
+  return { pouch: used(O.pouch, 24, 4), box: used(O.box, 1000, 4), equip: used(O.equip, 1000, 12), charms, cats, quests: Q_ALL.filter(qDone).length, hall: H_ALL.filter(qDone).length };
 }
 function renderCounts() {
   const c = counts();
   $('#n-pouch').textContent = `${c.pouch}/24`; $('#n-box').textContent = `${c.box}/1000`;
   $('#n-equip').textContent = `${c.equip}/1000`; $('#n-charms').textContent = c.charms; $('#n-cats').textContent = c.cats;
   $('#n-quests').textContent = `${c.quests}/${Q_ALL.length}`;
+  $('#n-hall').textContent = `HR${hr()}`;
   return c;
 }
 
@@ -676,7 +696,7 @@ const skillOptions = (cur, none) => (none ? `<option value="0" ${cur ? '' : 'sel
   SKILL_OPTS.map(([i, n]) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
 
 /* ---------------- render ---------------- */
-const view = { q: '', empties: false, type: 'all', cat: 'all', qN: 1, qAll: false };
+const view = { q: '', empties: false, type: 'all', cat: 'all', qN: 1, qAll: false, hN: 2, hAll: false };
 function render() {
   closeSugg(); showUndo();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === S.tab)));
@@ -687,6 +707,7 @@ function render() {
   else if (S.tab === 'equip') p.innerHTML = equipView();
   else if (S.tab === 'charms') p.innerHTML = charmView();
   else if (S.tab === 'quests') p.innerHTML = questView();
+  else if (S.tab === 'hall') p.innerHTML = hallView();
   else p.innerHTML = catView();
 }
 
@@ -719,7 +740,7 @@ function hunterView(c) {
       <div class="stat"><b>${c.charms}</b><span>amuletos</span></div>
       <div class="stat"><b>${c.cats}</b><span>Felynes contratados</span></div>
     </div>
-    <p class="note">HR, aparência e quests do Guild Hall não são editados aqui.</p>
+    <p class="note">Aparência não é editada aqui. O HR muda junto com as quests, na aba Guild Hall.</p>
   </section>`;
 }
 
@@ -850,17 +871,36 @@ function charmView() {
   </section>`;
 }
 
+function starList(kind, data, ids, tags, open) {
+  return Object.entries(data).map(([st, l]) => {
+    const q0 = (kind === 'hall' ? 10000 : 0) + st * 100, qs = l.map((_, i) => q0 + i + 1), done = qs.filter(qDone).length, key = kind + st;
+    return `<details class="star" data-st="${key}" ${view.openStar === key ? 'open' : ''}><summary>★${st} <span class="mono">${done}/${qs.length}${+st > open ? ' · fechada' : ''}</span><span class="meter"><i style="width:${done / qs.length * 100}%"></i></span></summary>
+      <div class="qs">${qs.map((q, i) => `<label><input type="checkbox" data-q="${q}" ${qDone(q) ? 'checked' : ''}><span>${esc(l[i][0])}${tags(q)}</span><small>${esc(l[i][1])}</small></label>`).join('')}</div></details>`;
+  }).join('');
+}
+function hallView() {
+  const h = hr(), open = hallOpen();
+  const opt = n => `<option value="${n}" ${n === view.hN ? 'selected' : ''}>HR${n}: abre até a ★${Math.min(8, n + 2)}</option>`;
+  const tags = q => (H_KEYS.has(q) ? '<span class="tag">obrigatória</span>' : '') + (H_UP[q] ? `<span class="tag urg">sobe para HR${H_UP[q]}</span>` : '');
+  return `<section class="panel" data-list="hall">
+    <div class="panel-head"><h2>Guild Hall · HR${h}</h2><p class="stars-open" aria-label="${open} de 8 estrelas abertas">${'★'.repeat(open)}<i>${'★'.repeat(8 - open)}</i></p></div>
+    <p class="note">Aqui as estrelas dependem do HR, e o HR só sobe com as quests urgentes marcadas abaixo. O editor faz como o jogo: ao concluir uma delas, o HR sobe junto.</p>
+    <div class="bulk"><div class="row"><span class="lbl">Concluir até</span>
+      <select class="field" id="h-n" aria-label="Até qual HR">${[2, 3, 4, 5, 6].map(opt).join('')}</select>
+      <select class="field" id="h-all" aria-label="Quais quests"><option value="0">Só o necessário</option><option value="1" ${view.hAll ? 'selected' : ''}>Todas as estrelas abertas</option></select>
+      <button class="btn primary" type="button" data-act="h-go">Concluir e subir o HR</button></div>
+      <span class="note">“Só o necessário” marca as obrigatórias e as urgentes de HR, na ordem do jogo. O HR nunca desce. Você não ganha as recompensas das quests puladas.</span></div>
+    ${starList('hall', HALL, null, tags, open)}
+  </section>`;
+}
+
 function questView() {
   const open = starsOpen(), me = S.base / SLOT, opt = n => `<option value="${n}" ${n === view.qN ? 'selected' : ''}>${n === 6 ? '★1 a ★6: vila inteira' : `${n === 1 ? '★1' : `★1 a ★${n}`}: abre a ★${n + 1}`}</option>`;
-  const stars = Object.entries(QUESTS).map(([st, l]) => {
-    const ids = l.map((_, i) => st * 100 + i + 1), done = ids.filter(qDone).length;
-    return `<details class="star" data-st="${st}" ${view.openStar === st ? 'open' : ''}><summary>★${st} <span class="mono">${done}/${ids.length}</span><span class="meter"><i style="width:${done / ids.length * 100}%"></i></span></summary>
-      <div class="qs">${ids.map((q, i) => `<label><input type="checkbox" data-q="${q}" ${qDone(q) ? 'checked' : ''}><span>${esc(l[i][0])}${Q_KEYS.has(q) ? '<span class="tag">obrigatória</span>' : ''}${Q_URGS.has(q) ? '<span class="tag urg">urgente</span>' : ''}</span><small>${esc(l[i][1])}</small></label>`).join('')}</div></details>`;
-  }).join('');
+  const stars = starList('vila', QUESTS, null, q => (Q_KEYS.has(q) ? '<span class="tag">obrigatória</span>' : '') + (Q_URGS.has(q) ? '<span class="tag urg">urgente</span>' : ''), open);
   const src = [0, 1, 2].filter(k => k !== me && slotName(k) && farmAt(k).some(Boolean));
   return `<section class="panel" data-list="quests">
     <div class="panel-head"><h2>Quests da vila</h2><p class="stars-open" aria-label="${open} de 6 estrelas abertas">${'★'.repeat(open)}<i>${'★'.repeat(6 - open)}</i></p></div>
-    <p class="note">O jogo abre a próxima estrela quando a quest urgente é concluída. As do Guild Hall (online) não mudam.</p>
+    <p class="note">O jogo abre a próxima estrela quando a quest urgente é concluída. As do Guild Hall ficam na aba Guild Hall.</p>
     <div class="bulk"><div class="row"><span class="lbl">Concluir</span>
       <select class="field" id="q-n" aria-label="Até qual estrela">${[1, 2, 3, 4, 5, 6].map(opt).join('')}</select>
       <select class="field" id="q-all" aria-label="Quais quests"><option value="0">Só o necessário</option><option value="1" ${view.qAll ? 'selected' : ''}>Todas</option></select>
@@ -937,7 +977,13 @@ panel.addEventListener('change', e => {
   if (t.id === 'bulk-qty') { view.bulkQty = t.value = clamp(Math.round(+t.value || 99), 1, 99); return; }
   if (t.id === 'q-n') { view.qN = +t.value; return; }
   if (t.id === 'q-all') { view.qAll = t.value === '1'; return; }
-  if (t.dataset.q) { view.openStar = t.closest('.star').dataset.st; qSet(+t.dataset.q, t.checked); return rerender(); }
+  if (t.id === 'h-n') { view.hN = +t.value; return; }
+  if (t.id === 'h-all') { view.hAll = t.value === '1'; return; }
+  if (t.dataset.q) {
+    const q = +t.dataset.q, before = hr(); view.openStar = t.closest('.star').dataset.st; qSet(q, t.checked);
+    if (t.checked && H_UP[q]) raiseHR(H_UP[q]);
+    rerender(); if (hr() > before) toast(`HR subiu para ${hr()}, como no jogo.`); return;
+  }
   if (t.id === 'empties') { view.empties = t.checked; return rerender(); }
   if (t.id === 'type-filter') { view.type = t.value; return rerender(); }
   if (t.id === 'add-type') { view.addType = t.value; $('#add-eq').dataset.src = t.value; $('#add-eq').value = ''; return; }
@@ -968,6 +1014,12 @@ panel.addEventListener('click', e => {
     if (!ids.length) return toast('Essas quests já estavam concluídas.');
     snap('quests'); ids.forEach(q => qSet(q, true)); rerender();
     return toast(`${ids.length} quests concluídas. Estrelas abertas: ${starsOpen()} de 6.`);
+  }
+  if (b.dataset.act === 'h-go') {
+    const n = view.hN, ids = hUpTo(n, view.hAll).filter(q => !qDone(q));
+    if (!ids.length && hr() >= n) return toast('Essas quests já estavam concluídas.');
+    snap('Guild Hall'); ids.forEach(q => qSet(q, true)); raiseHR(n); rerender();
+    return toast(`${ids.length} quests concluídas. HR${hr()}, estrelas abertas: ${hallOpen()} de 8.`);
   }
   if (b.dataset.act === 'farm') {
     const k = +$('#farm-src').value, name = slotName(k); snap('fazenda');

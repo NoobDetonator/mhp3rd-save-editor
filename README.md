@@ -30,17 +30,19 @@ Editor de save do **Monster Hunter Portable 3rd** (ULJM05800). É um arquivo só
 - **Equipamentos:** por tipo, um a um ou todos de uma vez
 - **Amuletos:** raridade, skills, pontos e slots
 - **Quests da vila:** concluir uma a uma ou até a estrela que quiser
+- **Guild Hall e HR:** concluir até o HR que quiser (HR1 a HR6). O HR sobe junto, como no jogo, para as estrelas abrirem
 - **Felynes:** nome, frase, nível e lealdade
 - **Fazenda (experimental):** copiar os níveis de outro personagem do mesmo save
 
-Não edita HR, aparência nem quests do Guild Hall.
+Não edita a aparência do personagem.
 
 ## Bom saber
 
 - O save é lido e gravado só no seu computador. A página bloqueia qualquer conexão com a internet.
 - O editor abre de novo o save que gerou e confere tudo antes de entregar o arquivo.
 - Os nomes de itens e quests estão em inglês.
-- O editor foi testado abrindo e gravando saves do PPSSPP e do Yakumo. Quests, amuletos e fazenda ainda não foram testados dentro do jogo, nem em um PSP de verdade.
+- O editor foi testado abrindo e gravando saves do PPSSPP e do Yakumo. As regras de quests e HR foram conferidas rodando o próprio código do jogo, mas quests, amuletos e fazenda ainda não foram testados jogando, nem em um PSP de verdade.
+- No Guild Hall o HR só sobe. Se precisar voltar, use o botão Desfazer antes de baixar.
 - Amuletos com pontos impossíveis contam como trapaça no online. Prefira valores normais.
 
 ## Créditos
