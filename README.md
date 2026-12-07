@@ -26,7 +26,7 @@ Editor de save do **Monster Hunter Portable 3rd** (ULJM05800). É um arquivo só
 ## O que dá para editar
 
 - **Caçador:** nome, sexo, dinheiro e Pontos Yukumo
-- **Itens:** bolsa e caixa, separados por tipo e por monstro, com adição em massa
+- **Itens:** bolsa e caixa, separados por tipo e por monstro, com adição em massa e botão para esvaziar tudo (ou só um tipo)
 - **Equipamentos:** por tipo, um a um ou todos de uma vez
 - **Amuletos:** raridade, skills, pontos e slots
 - **Quests da vila:** concluir uma a uma ou até a estrela que quiser

@@ -783,7 +783,7 @@ function itemView(list) {
     ${box ? `<div class="bulk"><div class="row"><span class="lbl">Aos montes</span>
       <input class="field mono" id="bulk-qty" type="number" min="1" max="99" value="${view.bulkQty ?? 99}" aria-label="Quantidade de cada">
       <button class="btn primary" type="button" data-act="bulk">${view.cat === 'all' ? 'Adicionar tudo que existe' : `Adicionar todos: ${esc(catName)}`}</button>
-      ${view.cat === 'all' ? '' : '<button class="btn" type="button" data-act="bulk-del">Remover este tipo</button>'}</div>
+</div>
       <span class="note">${bulkNote()}</span></div>` : ''}
     <div class="addbar"><span class="lbl">Um por vez</span>
       <input class="field grow" id="add-item" data-src="items" autocomplete="off" placeholder="Nome do item, ex.: Mega Potion" aria-label="Item para adicionar">
@@ -794,6 +794,7 @@ function itemView(list) {
       <label class="check"><input type="checkbox" id="empties" ${view.empties ? 'checked' : ''}> Mostrar slots vazios</label>
       <button class="btn" type="button" data-act="max">${view.cat === 'all' ? 'Tudo ×99' : 'Este tipo ×99'}</button>
       <button class="btn" type="button" data-act="sort">Organizar slots por tipo</button>
+      <button class="btn" type="button" data-act="bulk-del">${view.cat !== 'all' ? 'Remover este tipo' : box ? 'Esvaziar a caixa' : 'Esvaziar a bolsa'}</button>
     </div>
     <div class="tw">${rows.length ? `<table><thead><tr><th>Slot</th><th>Item</th><th>Qtd</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
       : `<div class="empty-msg">${q ? 'Nenhum item com esse nome.' : 'Nada deste tipo aqui ainda.'}</div>`}</div>
@@ -1069,7 +1070,7 @@ function bulkEquip() {
 function bulkRemove(list) {
   let n = 0; snap('remoção');
   if (list === 'equip') for (let i = 0; i < 1000; i++) { const e = entry(i); if (e.some(Boolean) && (view.type === 'charm' ? e[1] === TALISMAN : e[1] === +view.type)) { e.fill(0); n++; } }
-  else { const L = LISTS[list]; for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id && CAT_OF[id] === +view.cat) { w32(L.off + i * 4, 0); n++; } } }
+  else { const L = LISTS[list]; for (let i = 0; i < L.n; i++) { const id = u16(L.off + i * 4); if (id && (view.cat === 'all' || CAT_OF[id] === +view.cat)) { w32(L.off + i * 4, 0); n++; } } }
   if (n) dirty(); else S.undo = null;
   rerender(); toast(`${n} removidos. Use “Desfazer” no topo se foi sem querer.`);
 }
